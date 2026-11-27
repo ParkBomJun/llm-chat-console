@@ -21,6 +21,12 @@ function toContent(
           input: part.call.input,
         });
         break;
+      case "opaque":
+        // 이 어댑터가 받아 둔 블록(생각 블록 등)을 원래 자리에 그대로 돌려보낸다.
+        if (part.provider === "anthropic") {
+          blocks.push(part.data as Anthropic.ContentBlockParam);
+        }
+        break;
       case "tool_result":
         blocks.push({
           type: "tool_result",

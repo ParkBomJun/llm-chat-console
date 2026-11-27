@@ -1,4 +1,4 @@
-import type { MockScenario } from "@/core";
+import type { MockScenario, ProviderErrorCode } from "@/core";
 
 /** 화면 상태에서 쓰는 모델 식별자. 값은 core의 ModelInfo.id다. */
 export type ModelId = string;
@@ -11,8 +11,29 @@ export type SimulationMode = MockScenario;
 
 export type ToolDecision = "pending" | "approved" | "rejected";
 
+/**
+ * 응답 하나가 요청한 도구 호출 한 건의 상태.
+ * - pending: 사용자 승인을 기다린다.
+ * - auto: 승인이 필요 없어 바로 실행했다.
+ * - approved / rejected: 사용자가 결정했다.
+ * - skipped: 요청 한도나 중단 때문에 실행하지 않았다.
+ */
+export interface ToolCallState {
+  callId: string;
+  toolName: string;
+  input: Record<string, unknown>;
+  requiresApproval: boolean;
+  status: "pending" | "auto" | "approved" | "rejected" | "skipped";
+  /** 모델에게 돌려보낸 결과. 아직 처리 전이거나 건너뛰었으면 없다. */
+  result?: { content: string; isError: boolean };
+  decidedAt?: string;
+}
+
+/** 승인 카드 하나. 메시지에서 지금 승인을 기다리는(또는 마지막으로 결정한) 호출이다. */
 export interface ToolApprovalCardData {
   id: string;
+  /** ToolCallState.callId와 짝을 이룬다. */
+  callId?: string;
   toolName: string;
   /** 모델이 요청한 도구 입력 */
   input: Record<string, unknown>;
@@ -21,7 +42,17 @@ export interface ToolApprovalCardData {
 }
 
 export interface FakeErrorData {
+  /** 표시용 식별자. providerCode가 있으면 그 값, 없으면 errorCode와 같다. */
   code: string;
+  /**
+   * 계약의 오류 분류. 분기에는 이 값을 쓴다. 훅이 만드는 오류에는 항상 있다.
+   * (화면 쪽 테스트가 이 필드 없이 값을 만들고 있어 아직 선택 항목이다.)
+   */
+  errorCode?: ProviderErrorCode;
+  /** 제공자가 준 원래 식별자 */
+  providerCode?: string;
+  /** 같은 요청을 다시 보내 볼 만한 오류인지. 훅이 만드는 오류에는 항상 있다. */
+  retryable?: boolean;
   title: string;
   detail: string;
   retryPrompt: string;
@@ -37,10 +68,22 @@ export interface ChatMessage {
   isWaitingFirstToken?: boolean;
   isStreaming?: boolean;
   toolApproval?: ToolApprovalCardData;
+  /** 이 응답이 요청한 모든 도구 호출. 승인이 필요 없는 호출도 들어 있다. */
+  toolCalls?: ToolCallState[];
+  /** 같은 사용자 메시지에서 나온 응답들을 묶는 값 */
+  turnId?: string;
+  /** 그 사용자 메시지에서 몇 번째 요청의 응답인지(1부터) */
+  requestIndex?: number;
+  /** 도구 요청 반복이 한도에 닿아 멈췄음을 알리는 안내 메시지에만 있다. */
+  loopStop?: { reason: "limit"; requestCount: number; maxRequests: number };
+  /** true면 화면에만 보이고 모델에게 보내는 대화 기록에는 넣지 않는다. */
+  localOnly?: boolean;
   fakeError?: FakeErrorData;
   auditResult?: {
     toolName: string;
+    /** 자동 실행은 approved로 적는다. 구분은 resolution으로 한다. */
     decision: "approved" | "rejected";
+    resolution: "auto" | "approved" | "rejected";
   };
 }
 
@@ -88,6 +131,9 @@ export interface AuditLogEntry {
   toolName: string;
   /** 도구가 겨냥한 대상 (예: 서비스 식별자) */
   target: string;
+  /** 자동 실행은 approved로 적는다. 구분은 resolution으로 한다. */
   decision: "approved" | "rejected";
+  /** auto: 승인 없이 실행, approved / rejected: 사용자 결정 */
+  resolution: "auto" | "approved" | "rejected";
   note: string;
 }

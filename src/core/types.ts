@@ -92,17 +92,34 @@ export interface ToolResultPart {
 }
 
 /**
+ * 제공자가 다음 요청에서 그대로 돌려받아야 하는 값. assistant 메시지에만 들어간다.
+ * (예: 도구 결과를 돌려보낼 때 함께 보내야 하는 모델의 생각 블록)
+ * 계약은 data의 내용을 해석하지 않는다. 만든 어댑터만 읽고, 받은 그대로
+ * 원래 자리에 되돌려 보낸다. provider가 다른 어댑터는 이 조각을 건너뛴다.
+ */
+export interface OpaquePart {
+  type: "opaque";
+  provider: ProviderId;
+  data: unknown;
+}
+
+export interface UserMessage {
+  role: "user";
+  content: string | readonly (TextPart | ToolResultPart)[];
+}
+
+export interface AssistantMessage {
+  role: "assistant";
+  content: string | readonly (TextPart | ToolCallPart | OpaquePart)[];
+}
+
+/**
  * 대화 기록의 한 메시지.
  * content가 문자열이면 글자만 있는 메시지다. 도구 호출이나 결과가 섞이면
  * 조각 배열로 쓴다. 도구 호출이 있는 assistant 메시지 다음에는 그 호출들의
  * 결과를 모두 담은 user 메시지가 와야 한다.
  */
-export type ProviderMessage =
-  | { role: "user"; content: string | readonly (TextPart | ToolResultPart)[] }
-  | {
-      role: "assistant";
-      content: string | readonly (TextPart | ToolCallPart)[];
-    };
+export type ProviderMessage = UserMessage | AssistantMessage;
 
 export interface ChatRequest {
   /** ModelInfo.id */
@@ -181,8 +198,12 @@ export type ProviderEvent =
   | { type: "tool_call"; call: ToolCall }
   /** 사용량 */
   | { type: "usage"; usage: TokenUsage }
-  /** 종료 */
-  | { type: "done"; stopReason: StopReason }
+  /**
+   * 종료. message는 이번 응답을 대화 기록에 넣을 때 쓸 assistant 메시지다.
+   * 조각 순서와 불투명한 값까지 제공자가 준 그대로 담는다. tool_use로 끝났으면
+   * 반드시 싣고, 도구 결과를 돌려보낼 때 이 메시지를 고치지 않고 함께 보낸다.
+   */
+  | { type: "done"; stopReason: StopReason; message?: AssistantMessage }
   /** 오류. elapsedMs는 요청 시작부터 오류까지 걸린 시간이다. */
   | { type: "error"; error: ProviderError; elapsedMs: number };
 

@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChatRequest, ProviderAdapter, ProviderEvent } from "@/core";
 
 /**
- * 어댑터 스트림 하나를 돌리고 이벤트를 구독자에게 넘긴다.
- * 한 번에 한 요청만 처리하며, cancel 이후에 도착한 이벤트는 버린다.
+ * 이벤트 스트림 하나를 돌리고 이벤트를 구독자에게 넘긴다.
+ * 한 번에 하나만 처리하며, cancel 이후에 도착한 이벤트는 버린다.
  */
 export function useProviderStream() {
   const [isStreaming, setIsStreaming] = useState(false);
@@ -24,10 +23,9 @@ export function useProviderStream() {
   }, [abort]);
 
   const start = useCallback(
-    (
-      adapter: ProviderAdapter,
-      request: Omit<ChatRequest, "signal">,
-      onEvent: (event: ProviderEvent) => void
+    <T,>(
+      run: (signal: AbortSignal) => AsyncIterable<T>,
+      onEvent: (event: T) => void
     ) => {
       abort();
       const controller = new AbortController();
@@ -36,8 +34,7 @@ export function useProviderStream() {
 
       void (async () => {
         try {
-          const events = adapter.stream({ ...request, signal: controller.signal });
-          for await (const event of events) {
+          for await (const event of run(controller.signal)) {
             if (controller.signal.aborted) break;
             onEvent(event);
           }

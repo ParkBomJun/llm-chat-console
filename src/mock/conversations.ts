@@ -49,8 +49,22 @@ heartbeat_lag_ms: 12480
         modelId: "model-c",
         content: `요청하신 조건에 맞춰 무중단 드레인 후 \`restart_service\` 실행 계획을 구성했습니다. 아래 승인 카드에서 대상 식별자와 유예 시간을 확인한 뒤 **승인** 또는 **거절**을 선택해 주세요.`,
         timestamp: "13:41:55",
+        toolCalls: [
+          {
+            callId: "tool-req-01",
+            toolName: "restart_service",
+            input: {
+              serviceId: "queue-dispatcher-02",
+              graceSeconds: 15,
+              reason: "하트비트 지연(12,480ms) 및 배치 슬롯 포화 해소",
+            },
+            requiresApproval: true,
+            status: "pending",
+          },
+        ],
         toolApproval: {
           id: "tool-req-01",
+          callId: "tool-req-01",
           toolName: "restart_service",
           input: {
             serviceId: "queue-dispatcher-02",
@@ -165,6 +179,9 @@ export function summarizeMetrics(rows: readonly SampleMetric[]): MetricSummary {
         timestamp: "11:05:09",
         fakeError: {
           code: "ERR_MOCK_STREAM_INTERRUPTED",
+          errorCode: "overloaded",
+          providerCode: "ERR_MOCK_STREAM_INTERRUPTED",
+          retryable: true,
           title: "가상 스트림 슬롯 응답 지연 한도 초과",
           detail:
             "선택한 model-d 가상 워커에서 첫 토큰 대기 시간이 시뮬레이션 임계치(1,500ms)를 넘어 요청이 안전 중단되었습니다. 모델을 바꾸거나 아래 버튼으로 즉시 재시도할 수 있습니다.",

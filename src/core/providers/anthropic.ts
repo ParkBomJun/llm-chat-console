@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type {
+  AssistantMessage,
   ChatRequest,
   ProviderAdapter,
   ProviderEvent,
@@ -65,6 +66,34 @@ function toStopReason(reason: string | null): StopReason {
   }
 }
 
+/**
+ * 응답을 대화 기록에 그대로 넣을 수 있는 assistant 메시지로 옮긴다.
+ * 블록 순서를 지킨다. 글자와 도구 호출 말고는(생각 블록, 가려진 생각 블록 등)
+ * 해석하지 않고 불투명한 값으로 싣는다. 도구 결과를 돌려보낼 때 이 블록들을
+ * 빠짐없이, 고치지 않고 보내야 한다.
+ */
+function toAssistantMessage(content: Anthropic.ContentBlock[]): AssistantMessage {
+  return {
+    role: "assistant",
+    content: content.map((block) => {
+      if (block.type === "text") {
+        return { type: "text" as const, text: block.text };
+      }
+      if (block.type === "tool_use") {
+        return {
+          type: "tool_call" as const,
+          call: {
+            id: block.id,
+            name: block.name,
+            input: (block.input ?? {}) as Record<string, unknown>,
+          },
+        };
+      }
+      return { type: "opaque" as const, provider: "anthropic", data: block };
+    }),
+  };
+}
+
 /** 도구 입력 JSON 조각을 모아 둔 것. 블록이 닫힐 때 한 번에 해석한다. */
 interface PendingToolCall {
   id: string;
@@ -97,6 +126,7 @@ async function* runAnthropicStream(
   let stopReason: string | null = null;
   let sawFirstPiece = false;
   let completed = false;
+  let message: AssistantMessage | undefined;
 
   try {
     const stream = client.messages.stream(buildMessageParams(request), {
@@ -160,6 +190,9 @@ async function* runAnthropicStream(
           break;
       }
     }
+    if (completed) {
+      message = toAssistantMessage((await stream.finalMessage()).content);
+    }
   } catch (error) {
     if (usage) yield { type: "usage", usage };
     if (request.signal.aborted) {
@@ -181,7 +214,7 @@ async function* runAnthropicStream(
     // message_stop 없이 연결이 닫혔다.
     yield { type: "error", error: connectionLostError(), elapsedMs: elapsed() };
   } else {
-    yield { type: "done", stopReason: toStopReason(stopReason) };
+    yield { type: "done", stopReason: toStopReason(stopReason), message };
   }
 }
 

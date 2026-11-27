@@ -3,19 +3,30 @@
 import { useCallback, useState } from "react";
 import type { ProviderEvent } from "@/core";
 import { INITIAL_CONVERSATIONS } from "@/mock";
-import type { Conversation, ModelId } from "@/types/console";
+import type {
+  ChatMessage,
+  Conversation,
+  ModelId,
+  ToolCallState,
+} from "@/types/console";
 import {
   applyProviderEvent,
   beginExchange,
   markErrorRetried,
   markInterrupted,
-  resolveToolApproval,
   type ExchangeStart,
   type StreamEventContext,
   type StreamTarget,
-  type ToolResolution,
 } from "./conversationUpdates";
 import { formatShortTime } from "./time";
+import {
+  addToolCall,
+  appendMessages,
+  applyToolResult,
+  skipToolCallsOfTurn,
+  skipUnresolvedToolCalls,
+  type ToolResultUpdate,
+} from "./toolCallUpdates";
 
 function cloneInitialConversations(): Conversation[] {
   return structuredClone(INITIAL_CONVERSATIONS);
@@ -123,8 +134,46 @@ export function useConversations() {
     setConversations((prev) => markErrorRetried(prev, target));
   }, []);
 
-  const resolveTool = useCallback((resolution: ToolResolution) => {
-    setConversations((prev) => resolveToolApproval(prev, resolution));
+  const append = useCallback(
+    (
+      conversationId: string,
+      messages: ChatMessage[],
+      patch?: Partial<Pick<Conversation, "summaryTag" | "updatedAt">>
+    ) => {
+      setConversations((prev) =>
+        appendMessages(prev, conversationId, messages, patch)
+      );
+    },
+    []
+  );
+
+  const recordToolCall = useCallback(
+    (target: StreamTarget, call: ToolCallState, approvalCardId: string) => {
+      setConversations((prev) =>
+        addToolCall(prev, target, call, approvalCardId)
+      );
+    },
+    []
+  );
+
+  const recordToolResult = useCallback(
+    (target: StreamTarget, update: ToolResultUpdate) => {
+      setConversations((prev) => applyToolResult(prev, target, update));
+    },
+    []
+  );
+
+  const skipToolCalls = useCallback(
+    (target: StreamTarget, decidedAt: string) => {
+      setConversations((prev) =>
+        skipUnresolvedToolCalls(prev, target, decidedAt)
+      );
+    },
+    []
+  );
+
+  const skipTurnToolCalls = useCallback((turnId: string, decidedAt: string) => {
+    setConversations((prev) => skipToolCallsOfTurn(prev, turnId, decidedAt));
   }, []);
 
   return {
@@ -142,6 +191,10 @@ export function useConversations() {
     applyEvent,
     interruptStreaming,
     markRetried,
-    resolveTool,
+    append,
+    recordToolCall,
+    recordToolResult,
+    skipToolCalls,
+    skipTurnToolCalls,
   };
 }

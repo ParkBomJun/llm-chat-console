@@ -14,8 +14,10 @@ Anthropic 모델을 브라우저에서 직접 호출한다. 화면은 제공자�
 | `src/types/**` | 화면 상태 타입 | Claude |
 | `src/mock/**` | 초기 화면용 가짜 대화와 측정 데이터 | Claude |
 | `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | Claude |
+| `README.md`, `docs/**` | 문서 | Claude |
 | 나머지 `src/components/**` | 화면 컴포넌트 | 화면 작업자 |
 | `src/app/**` | Next.js 라우트, 레이아웃, 전역 스타일 | 화면 작업자 |
+| `docs/core-requests.md`, `docs/screens/**` | 화면 작업자의 요청과 화면 캡처 | 화면 작업자 |
 
 규칙
 
@@ -58,9 +60,14 @@ interface ProviderAdapter {
 | `text` | user, assistant | `text` |
 | `tool_call` | assistant | `call` (`id`, `name`, `input`) |
 | `tool_result` | user | `callId`, `content`, `isError` |
+| `opaque` | assistant | `provider`, `data` |
 
 도구 호출이 있는 assistant 메시지 다음에는 그 호출들의 결과를 모두 담은 user
 메시지가 와야 한다.
+
+`opaque`는 제공자가 다음 요청에서 그대로 돌려받아야 하는 값이다(예: 모델의
+생각 블록). 계약은 `data`를 해석하지 않는다. 만든 어댑터만 읽고, 받은 그대로
+원래 자리에 되돌려 보낸다. `provider`가 다른 어댑터는 건너뛴다.
 
 이벤트(`ProviderEvent`)
 
@@ -70,8 +77,12 @@ interface ProviderAdapter {
 | `text_delta` | `text` | 글자 조각 |
 | `tool_call` | `call` (`id`, `name`, `input`) | 도구 호출 요청 |
 | `usage` | `usage` (입력, 출력, 캐시 읽기, 캐시 쓰기 토큰) | 사용량 |
-| `done` | `stopReason` (`end_turn`, `tool_use`, `max_tokens`, `aborted`, `other`) | 종료 |
+| `done` | `stopReason` (`end_turn`, `tool_use`, `max_tokens`, `aborted`, `other`), `message` | 종료 |
 | `error` | `error` (`code`, `providerCode`, `message`, `detail`, `retryable`), `elapsedMs` | 오류 |
+
+`done.message`는 이번 응답을 대화 기록에 넣을 때 쓸 assistant 메시지다. 조각
+순서와 `opaque` 값까지 제공자가 준 그대로 담는다. `tool_use`로 끝났으면 반드시
+싣고, 도구 결과를 돌려보낼 때 이 메시지를 고치지 않고 함께 보낸다.
 
 `error.code`는 `auth`, `rate_limit`, `overloaded`, `network`, `invalid_request`,
 `unknown` 중 하나다. 분기에는 `code`를 쓰고, `providerCode`는 제공자가 준 원래
@@ -108,15 +119,49 @@ interface ProviderAdapter {
 | `models.ts` | 모델 목록, `getAvailableModels`, `getModelById` |
 | `pricing.ts` | `computeCost`, `ratesFor`, `totalInputTokens` |
 | `messages.ts` | `messageText` |
-| `tools.ts` | 도구 정의 (`restart_service`) |
-| `providers/mock.ts` | 키 없이 도는 가짜 제공자 |
+| `tools.ts` | 가짜 도구 3종의 정의와 고정 결과를 돌려주는 실행기 |
+| `toolTurn.ts` | 도구 루프 (`createToolTurn`) |
+| `providers/mock.ts`, `providers/mock-script.ts` | 키 없이 도는 가짜 제공자와 그 대본 |
 | `providers/anthropic*.ts` | Anthropic 어댑터 (요청 변환, 스트림 처리, 오류 변환) |
 | `index.ts` | 화면 쪽에 내보내는 공개 창구 |
 
 mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로 흘려보낸다.
 `createMockAdapter({ scenario, seed })`로 만들며, `scenario`는 응답 유형을,
 `seed`는 재기동 대상 번호와 캐시 재사용 여부를 정한다. 같은 요청과 같은
-`seed`면 같은 이벤트가 나온다.
+`seed`면 같은 이벤트가 나온다. 도구 결과가 담긴 요청을 받으면 그 결과를
+요약하는 답으로 이어 간다.
+
+## 도구 루프
+
+`createToolTurn({ adapter, request, executeTool })`이 사용자 메시지 하나에 대한
+루프를 맡는다. React와 무관하다.
+
+도구는 셋이며 **실제로는 아무것도 실행하지 않고** 고정된 결과만 돌려준다.
+
+| 도구 | 승인 | 하는 일(가짜) |
+| --- | --- | --- |
+| `get_worker_status` | 불필요 | 워커 상태 조회 |
+| `list_recent_alerts` | 불필요 | 최근 경보 조회 |
+| `restart_service` | 필요 | 서비스 재기동 |
+
+흐름
+
+1. `run(signal)`이 요청을 보낸다. 종료 사유가 `tool_use`가 아니면 끝난다.
+2. 승인이 필요 없는 호출은 바로 실행한다(`tool_result`, `resolution: "auto"`).
+3. 승인이 필요한 호출이 있으면 `awaiting_approval`을 내고 멈춘다. 이때는
+   스트림이 돌지 않는다. `decide(callId, "approved" | "rejected")`로 모두
+   처리한 뒤 `run`을 다시 부르면 이어 간다.
+4. 거절한 호출은 실행하지 않고 `isError` 결과로 돌려보낸다. 모델이 그 결과를
+   보고 이어서 답한다.
+5. 결과는 호출된 순서대로 user 메시지 하나에 담아, 어댑터가 준 assistant
+   메시지 뒤에 붙여 다시 요청한다.
+6. 요청은 사용자 메시지 하나당 최대 5회(`DEFAULT_MAX_REQUESTS`)다. 다섯 번째
+   응답도 도구를 부르면 그 호출은 실행하지 않고 `end`(`limit`)로 멈춘다.
+7. 끝나는 이유는 `completed`, `limit`, `aborted`, `error` 중 하나다.
+
+루프는 대화 기록 뒤에 덧붙이기만 한다. 이미 보낸 메시지, `system`, `tools`를
+턴 도중에 고치지 않는다. 화면에서 시스템 프롬프트를 바꿔도 진행 중인 턴에는
+처음 값을 보낸다.
 
 ## Anthropic 어댑터
 
@@ -163,10 +208,24 @@ mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로
 | 연결 실패, 응답 도중 끊김, `message_stop` 없이 닫힘 | `network` | 예 |
 | 그 밖 (402, 409, 500, 504 등) | `unknown` | 500 이상만 예 |
 
-아직 하지 않는 것: 도구 실행 루프, 생각 블록 보존, 거절 시 다른 모델로 넘기는
-서버 측 대체(`fallbacks`), 1시간 캐시, 대화 기록 캐시 지점.
+- **생각 블록과 도구 결과**: 공식 문서에 따르면 도구 호출부터 그 결과에 대한
+  답까지가 하나의 assistant 턴이고, 도구 결과를 돌려보낼 때 그 응답의
+  `thinking` 블록을 `tool_use` 블록과 함께 **빠짐없이, 고치지 않고, 원래
+  순서대로** 보내야 한다. `redacted_thinking` 블록도 같다. 고친 블록은 400으로
+  거부된다. 본문이 비어 있는 블록(표시 생략)도 서명이 있으므로 그대로 보낸다.
+  어댑터는 응답의 내용 블록 중 글자와 도구 호출이 아닌 것을 `opaque` 조각으로
+  `done.message`에 싣고, 요청을 만들 때 그 자리에 그대로 되돌려 넣는다.
+- **앞부분 검사**: 여기 등록한 세 모델은 생각 블록을 돌려받을 때 그 블록
+  앞의 내용(`system`, `tools`, 앞선 메시지)이 만들 때와 같은지 검사하고,
+  다르면 400을 낼 수 있다. 그래서 도구 루프는 덧붙이기만 한다. 지난 턴의 생각
+  블록은 다음 사용자 메시지부터는 보내지 않는다(전부 생략하는 것은 허용된다).
+  지난 턴의 도구 호출과 결과는 짝지어 계속 보낸다. 이렇게 하면 턴 사이에
+  시스템 프롬프트를 바꿔도 검사에 걸리지 않는다.
 
-확인한 공식 문서 (2026-11-27)
+아직 하지 않는 것: 거절 시 다른 모델로 넘기는 서버 측 대체(`fallbacks`),
+1시간 캐시, 대화 기록 캐시 지점, 생각 내용 표시.
+
+확인한 공식 문서 (2026-11-27, 생각 블록 두 건은 3단계에서 추가 확인)
 
 | 내용 | 주소 |
 | --- | --- |
@@ -175,6 +234,8 @@ mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로
 | 캐시 지정 방법, 사용량 필드, 최소 길이 | https://platform.claude.com/docs/en/build-with-claude/prompt-caching |
 | 오류 상태 코드와 유형 | https://platform.claude.com/docs/en/api/errors |
 | 종료 사유 | https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons |
+| 도구 결과와 생각 블록 보존 | https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks |
+| 생각 블록의 앞부분 검사 | https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks |
 | 모델 ID | https://platform.claude.com/docs/en/about-claude/models/overview |
 | 단가 | https://platform.claude.com/docs/en/about-claude/pricing |
 | SDK의 브라우저 지원 설정 | https://github.com/anthropics/anthropic-sdk-typescript |
@@ -189,19 +250,30 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
      │                         ├─ useTelemetry       요청별 측정
      │                         ├─ useAuditLog        도구 감사 로그
      │                         ├─ useProviderAccess  키, 시스템 프롬프트, 어댑터 선택
-     │                         └─ useProviderStream  어댑터 실행, 중단
+     │                         ├─ useProviderStream  이벤트 스트림 실행, 중단
+     │                         ├─ useToolTurns       도구 루프를 상태에 반영
+     │                         └─ useToolApproval    승인·거절 처리
      └─ onProviderEvent로 어댑터 이벤트를 구독 (스크롤 따라가기)
 ```
 
-- `useProviderStream`이 어댑터의 `stream()`을 돌리고 이벤트를 넘긴다. 중단하면
-  신호를 abort하고 그 뒤에 온 이벤트는 버린다.
-- `useChatSession`이 이벤트를 받아 대화와 측정 상태에 반영한다. 이벤트를 대화
-  목록에 반영하는 규칙은 `conversationUpdates.ts`의 순수 함수에 모여 있다.
+- `useChatSession.send`가 사용자 메시지마다 도구 루프(`createToolTurn`)를 하나
+  만든다. `useToolTurns`가 그 이벤트를 받아 상태에 반영한다.
+- 요청 한 건마다 응답 말풍선 하나와 측정 행 하나가 생긴다. 한 턴의 응답들은
+  `turnId`로 묶이고 `requestIndex`로 순서를 안다.
+- 도구 호출은 응답 메시지의 `toolCalls`에 쌓인다. 처리될 때마다(자동 실행,
+  승인, 거절) 감사 로그 한 건과 대화의 안내 메시지 한 건을 남긴다.
+- 승인을 기다리는 동안에는 스트림이 돌지 않는다. `decideTool`이 결정을
+  기록하고, 남은 대기 호출이 없으면 루프를 다시 돌린다. 초기 예시 대화처럼
+  루프 없이 남아 있던 승인 요청은 대화 기록에서 루프를 되살려 이어 간다.
+- 한도에 닿으면 마지막 응답의 호출을 `skipped`로 닫고, 이유를 적은 화면 전용
+  안내 메시지(`loopStop`)를 대화 끝에 붙인다.
+- 모델에게 보낼 대화 기록은 `providerHistory.ts`가 화면 상태에서 만든다.
+  결과가 모두 있는 도구 호출만 호출과 결과를 짝지어 넣는다.
 - `useProviderAccess`가 키를 React 상태로만 들고 있는다. `localStorage` 같은
   저장소에 쓰지 않으며 새로 고치면 사라진다. 모델의 제공자가 `mock`이면 mock
   어댑터를, `anthropic`이고 키가 있으면 Anthropic 어댑터를 만든다.
-- 스트리밍 도중 대화를 전환하거나 새로 만들면 스트림을 끊고, 채우던 말풍선을
-  중단 상태로 마무리한다.
+- 스트리밍 도중 멈추거나 대화를 전환하면 스트림을 끊고, 채우던 말풍선과 그
+  턴에 남은 도구 호출을 닫는다.
 - 컴포넌트는 상태를 그리고 동작만 호출한다. 타이머나 제공자 세부 사항을 직접
   다루지 않는다.
 
@@ -218,7 +290,7 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
 
 ```bash
 npm run lint
-npm test                  # vitest. 실제 API를 호출하지 않는다
+npm test                  # vitest (core, hooks, components). 실제 API를 호출하지 않는다
 npm run build
 npm run smoke:anthropic   # 수동 점검. ANTHROPIC_API_KEY로 실제 API를 호출한다
 ```

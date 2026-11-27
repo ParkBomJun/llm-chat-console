@@ -8,8 +8,6 @@ export interface StreamTarget {
 }
 
 export interface StreamEventContext {
-  /** tool_call 이벤트로 만들 승인 카드의 id */
-  toolApprovalId?: string;
   /** error 이벤트 뒤 다시 시도할 때 보낼 프롬프트 */
   retryPrompt?: string;
 }
@@ -55,17 +53,6 @@ export function applyProviderEvent(
         () => ({ summaryTag: "스트리밍 중" })
       );
 
-    case "tool_call":
-      return updateMessage(conversations, target, (m) => ({
-        ...m,
-        toolApproval: {
-          id: context.toolApprovalId ?? event.call.id,
-          toolName: event.call.name,
-          input: event.call.input,
-          decision: "pending",
-        },
-      }));
-
     case "done":
       if (event.stopReason === "aborted") return conversations;
       return updateMessage(
@@ -74,7 +61,7 @@ export function applyProviderEvent(
         (m) => ({ ...m, isStreaming: false }),
         () => ({
           summaryTag:
-            event.stopReason === "tool_use" ? "도구 승인 대기" : "응답 완료",
+            event.stopReason === "tool_use" ? "도구 실행 중" : "응답 완료",
         })
       );
 
@@ -89,6 +76,11 @@ export function applyProviderEvent(
           fakeError: {
             // 화면에는 제공자가 준 원래 식별자를 먼저 보여 준다.
             code: event.error.providerCode ?? event.error.code,
+            errorCode: event.error.code,
+            ...(event.error.providerCode
+              ? { providerCode: event.error.providerCode }
+              : {}),
+            retryable: event.error.retryable,
             title: event.error.message,
             detail: event.error.detail ?? "",
             retryPrompt: context.retryPrompt ?? "",
@@ -127,31 +119,6 @@ export function markErrorRetried(
 ): Conversation[] {
   return updateMessage(conversations, target, (m) =>
     m.fakeError ? { ...m, fakeError: { ...m.fakeError, retried: true } } : m
-  );
-}
-
-export interface ToolResolution extends StreamTarget {
-  decision: "approved" | "rejected";
-  decidedAt: string;
-  summaryTag: string;
-  updatedAt: string;
-  notice: ChatMessage;
-}
-
-/** 승인 카드에 결정을 기록하고 감사 안내 메시지를 덧붙인다. */
-export function resolveToolApproval(
-  conversations: Conversation[],
-  resolution: ToolResolution
-): Conversation[] {
-  const { decision, decidedAt, summaryTag, updatedAt, notice } = resolution;
-  return updateMessage(
-    conversations,
-    resolution,
-    (m) =>
-      m.toolApproval
-        ? { ...m, toolApproval: { ...m.toolApproval, decision, decidedAt } }
-        : m,
-    (c) => ({ summaryTag, updatedAt, messages: [...c.messages, notice] })
   );
 }
 

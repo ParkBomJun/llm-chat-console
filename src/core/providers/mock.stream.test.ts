@@ -14,7 +14,7 @@ describe("mock 어댑터: 정상 응답", () => {
     expect(events[0]).toEqual({ type: "first_token", ttftMs: 520 });
     expect(deltas.length).toBe(events.length - 3);
     expect(events[events.length - 2].type).toBe("usage");
-    expect(events[events.length - 1]).toEqual({
+    expect(events[events.length - 1]).toMatchObject({
       type: "done",
       stopReason: "end_turn",
     });
@@ -100,7 +100,7 @@ describe("mock 어댑터: 도구 요청", () => {
     expect(types[0]).toBe("first_token");
     expect(types.slice(-3)).toEqual(["tool_call", "usage", "done"]);
     expect(types.lastIndexOf("text_delta")).toBe(types.length - 4);
-    expect(events[events.length - 1]).toEqual({
+    expect(events[events.length - 1]).toMatchObject({
       type: "done",
       stopReason: "tool_use",
     });
@@ -152,7 +152,7 @@ describe("mock 어댑터: 도구 요청", () => {
 
     expectContractOrder(events);
     expect(only(events, "tool_call")).toEqual([]);
-    expect(events[events.length - 1]).toEqual({
+    expect(events[events.length - 1]).toMatchObject({
       type: "done",
       stopReason: "end_turn",
     });

@@ -30,7 +30,14 @@ describe("Anthropic 어댑터: 정상 스트림", () => {
           cacheWriteTokens: 0,
         },
       },
-      { type: "done", stopReason: "end_turn" },
+      {
+        type: "done",
+        stopReason: "end_turn",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "Hello!" }],
+        },
+      },
     ]);
   });
 
@@ -56,7 +63,7 @@ describe("Anthropic 어댑터: 정상 스트림", () => {
 
     expectContractOrder(events);
     expect(only(events, "tool_call")).toEqual([]);
-    expect(events[events.length - 1]).toEqual({
+    expect(events[events.length - 1]).toMatchObject({
       type: "done",
       stopReason: "max_tokens",
     });
@@ -138,12 +145,14 @@ describe("Anthropic 어댑터: 요청", () => {
     );
 
     const { body } = requests[0];
-    expect(body.tools).toEqual([
-      expect.objectContaining({
-        name: "restart_service",
-        input_schema: expect.objectContaining({ type: "object" }),
-      }),
-    ]);
+    expect(body.tools).toEqual(
+      ["get_worker_status", "list_recent_alerts", "restart_service"].map((name) =>
+        expect.objectContaining({
+          name,
+          input_schema: expect.objectContaining({ type: "object" }),
+        })
+      )
+    );
     expect(body.messages).toEqual([
       { role: "user", content: "Restart the worker." },
       {
@@ -191,7 +200,7 @@ describe("Anthropic 어댑터: 도구 호출", () => {
       name: "get_weather",
       input: { location: "San Francisco, CA" },
     });
-    expect(events[events.length - 1]).toEqual({
+    expect(events[events.length - 1]).toMatchObject({
       type: "done",
       stopReason: "tool_use",
     });

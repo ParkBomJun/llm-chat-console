@@ -135,7 +135,36 @@ export const ANTHROPIC_MODELS: readonly ModelInfo[] = [
   },
 ];
 
-const ALL_MODELS: readonly ModelInfo[] = [...MOCK_MODELS, ...ANTHROPIC_MODELS];
+/** 등록된 모든 모델. 키가 없어 지금 쓸 수 없는 모델도 들어 있다. */
+export const ALL_MODELS: readonly ModelInfo[] = [
+  ...MOCK_MODELS,
+  ...ANTHROPIC_MODELS,
+];
+
+export interface ProviderInfo {
+  id: string;
+  /** 화면에 보이는 이름 */
+  name: string;
+  /** 키가 있어야 쓸 수 있는지 */
+  needsKey: boolean;
+}
+
+/** 등록된 제공자. 모델 목록에 나오는 순서와 같다. */
+export const PROVIDERS: readonly ProviderInfo[] = [
+  { id: "mock", name: "가상 제공자 (mock)", needsKey: false },
+  { id: "anthropic", name: "Anthropic", needsKey: true },
+];
+
+/** 모르는 id면 id를 이름으로 쓰고 키가 필요하다고 본다. */
+export function getProviderInfo(providerId: string): ProviderInfo {
+  return (
+    PROVIDERS.find((p) => p.id === providerId) ?? {
+      id: providerId,
+      name: providerId,
+      needsKey: true,
+    }
+  );
+}
 
 /**
  * 키 없이 쓸 수 있는 모델 목록(mock).
@@ -143,9 +172,9 @@ const ALL_MODELS: readonly ModelInfo[] = [...MOCK_MODELS, ...ANTHROPIC_MODELS];
  */
 export const MODELS: readonly ModelInfo[] = MOCK_MODELS;
 
-/** 키가 필요 없는 제공자 */
+/** 키가 있어야 쓸 수 있는 제공자인지 */
 export function providerNeedsKey(provider: string): boolean {
-  return provider !== "mock";
+  return getProviderInfo(provider).needsKey;
 }
 
 /** 키가 준비된 제공자의 모델만 골라 준다. mock 모델은 항상 포함된다. */
