@@ -6,6 +6,10 @@ Anthropic과 Gemini 모델을 브라우저에서 직접 호출한다. 화면은 
 
 ## 폴더와 담당
 
+담당과 작업 규칙의 기준은 [AGENTS.md](../AGENTS.md)다. 아래 표는 폴더의 내용을
+설명하기 위한 것이고, 둘이 다르면 AGENTS.md를 따른다. 사람이 실행하는 절차
+(sync, ship)는 [WORKFLOW.md](WORKFLOW.md)에 있다.
+
 | 경로 | 내용 | 담당 |
 | --- | --- | --- |
 | `src/core/**` | 계약, 모델 정보, 비용 계산, 도구 정의, 제공자 어댑터. React와 무관 | Claude |
@@ -15,7 +19,8 @@ Anthropic과 Gemini 모델을 브라우저에서 직접 호출한다. 화면은 
 | `src/types/**` | 화면 상태 타입 | Claude |
 | `src/mock/**` | 초기 화면용 가짜 대화와 측정 데이터 | Claude |
 | `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | Claude |
-| `README.md`, `docs/**` | 문서 | Claude |
+| `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령(sync, ship, where, setup), 차단 장치 | Claude |
+| `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` | 문서와 규칙 | Claude |
 | 나머지 `src/components/**` | 화면 컴포넌트 | 화면 작업자 |
 | `src/app/**` | Next.js 라우트, 레이아웃, 전역 스타일 | 화면 작업자 |
 | `docs/core-requests.md`, `docs/screens/**` | 화면 작업자의 요청과 화면 캡처 | 화면 작업자 |

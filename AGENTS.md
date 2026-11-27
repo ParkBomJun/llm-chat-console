@@ -7,3 +7,78 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# 이 저장소에서 일하는 규칙
+
+두 작업자가 서로 다른 클론과 브랜치에서 일한다. 이 파일은 두 작업자가 함께
+따르는 규칙이다. 사람용 절차는 [docs/WORKFLOW.md](docs/WORKFLOW.md), 구조와
+계약은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있다.
+
+## 담당
+
+| 경로 | 내용 | 담당 | 브랜치 |
+| --- | --- | --- | --- |
+| `src/core/**` | 어댑터 계약, 모델과 단가, 도구, 제공자 어댑터 | 코어 작업자 | `core` |
+| `src/hooks/**` | core의 이벤트를 React 상태로 옮기는 훅 | 코어 작업자 | `core` |
+| `src/storage/**` | 대화와 측정 기록의 저장 계층 | 코어 작업자 | `core` |
+| `src/types/**`, `src/mock/**` | 화면 상태 타입, 초기 예시 데이터 | 코어 작업자 | `core` |
+| `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | 코어 작업자 | `core` |
+| `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령, 차단 장치 | 코어 작업자 | `core` |
+| `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` (아래 예외 제외) | 문서와 규칙 | 코어 작업자 | `core` |
+| 나머지 `src/components/**` | 화면 컴포넌트와 그 테스트 | 화면 작업자 | `ui` |
+| `src/app/**` | 라우트, 레이아웃, 전역 스타일 | 화면 작업자 | `ui` |
+| `docs/core-requests.md`, `docs/screens/**` | 화면 작업자의 요청과 화면 캡처 | 화면 작업자 | `ui` |
+
+- 어댑터 계약(`src/core/types.ts`)은 코어 작업자만 고친다.
+- 표에 없는 새 폴더나 설정 파일(`package.json` 등)이 필요하면 만들기 전에 보고에
+  적고, 이 표를 함께 고친다.
+
+## 하지 않는 것
+
+1. **실제 API 호출.** 테스트와 확인은 고정 응답과 mock으로 한다. 실제 키로 하는
+   확인은 사람이 한다.
+2. **키 요구와 저장.** 사람에게 API 키를 달라고 하지 않는다. 키를 코드, 문서,
+   테스트 출력, 로그, 오류 메시지, 커밋, 브라우저 저장소 어디에도 넣지 않는다.
+   제품에서 키는 메모리(React 상태)에만 있다.
+3. **개인 정보.** 실명, PC 사용자 이름, 개인 이메일, 로컬 경로를 코드, 문서,
+   커밋에 넣지 않는다. 커밋 작성자는 저장소에 설정된 GitHub noreply 주소를
+   그대로 쓴다.
+4. **담당 밖 파일 수정.** 상대 담당 파일은 고치지 않고 요청 문서에 적는다.
+   병합으로 들어온 변경은 예외다.
+5. **push.** 작업자는 커밋까지만 한다. `git push`, `npm run ship`,
+   `npm run sync`는 사람이 실행한다. 차단 장치(`.githooks/`)를 끄거나
+   `--no-verify`로 건너뛰지 않는다. 걸리면 멈추고 보고한다.
+
+## 요청 문서
+
+상대 담당에 필요한 변경은 직접 고치지 않고 문서로 남긴다.
+
+| 문서 | 쓰는 쪽 | 읽고 처리하는 쪽 |
+| --- | --- | --- |
+| `docs/ui-requests.md` | 코어 작업자 | 화면 작업자 |
+| `docs/core-requests.md` | 화면 작업자 | 코어 작업자 |
+
+- 요청 하나에 절 하나를 쓴다. 무엇이 필요한지, 왜 필요한지, 쓸 수 있는 필드나
+  함수 이름을 적는다.
+- 작업을 시작할 때 자기 앞으로 온 요청 문서를 먼저 읽는다.
+- 처리한 쪽은 **자기 문서**에 결과를 적는다(어떤 필드로 처리했는지, 못 했으면
+  이유). 상대의 요청 문서는 고치지 않는다.
+
+## 코드
+
+- 소스 파일 하나는 300줄을 넘기지 않는다. 넘으면 나눈다.
+- `src/core/**`와 `src/storage/**`는 React, Next, DOM 전용 코드, 화면 컴포넌트를
+  가져오지 않는다. 화면 쪽은 core를 `@/core`로만 가져온다.
+- Next.js 코드를 쓰기 전에는 이 파일 맨 위 구간의 안내를 따른다.
+- 끝내기 전에 `npm run lint`, `npm test`, `npm run build`를 모두 돌린다.
+
+## 보고 형식
+
+작업을 마치면 아래 네 가지를 이 순서로 보고하고 멈춘다.
+
+1. **검사 결과**: lint, test, build 각각의 통과 여부. 실패가 있으면 출력과 함께.
+2. **바뀐 파일**: 새로 만든 것과 고친 것. 담당 밖 파일을 건드렸으면 따로 밝힌다.
+3. **요청과 다르게 정한 것**: 지시와 다르게 했거나 지시에 없어 스스로 정한 것과
+   그 이유.
+4. **확인하지 못한 것**: 실제 API가 필요한 것, 다른 환경(Windows 등)에서만 볼 수
+   있는 것, 돌려 보지 못한 것.

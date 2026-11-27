@@ -88,4 +88,4 @@ GEMINI_API_KEY=<키> npm run smoke:gemini
 - Anthropic 공식 TypeScript SDK (`@anthropic-ai/sdk`)
 - Google GenAI SDK (`@google/genai`, Interactions API)
 
-구조, 어댑터 계약, 사용량 변환 규칙, 폴더 담당은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
+구조, 어댑터 계약, 사용량 변환 규칙은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에, 작업 규칙은 [AGENTS.md](AGENTS.md)에, 브랜치를 맞추고 올리는 절차(`npm run sync`, `npm run ship`, `npm run where`)는 [docs/WORKFLOW.md](docs/WORKFLOW.md)에 있습니다.

@@ -8,6 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "setup": "node scripts/workflow/setup.mjs",
+    "sync": "node scripts/workflow/sync.mjs",
+    "ship": "node scripts/workflow/ship.mjs",
+    "where": "node scripts/workflow/where.mjs",
     "smoke:anthropic": "vitest run --config vitest.smoke.config.mts scripts/anthropic-smoke.ts",
     "smoke:gemini": "vitest run --config vitest.smoke.config.mts scripts/gemini-smoke.ts"
   },
