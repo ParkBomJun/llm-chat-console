@@ -277,13 +277,18 @@ Interactions API(`POST /interactions`)를 스트리밍 호출하며, 서버 없�
 
   | 계약 | API 값 | 이유 |
   | --- | --- | --- |
-  | `inputTokens` | `total_input_tokens − total_cached_tokens` | `total_input_tokens`는 캐시된 부분을 포함한 프롬프트 전체다 |
+  | `inputTokens` | `total_input_tokens − total_cached_tokens + total_tool_use_tokens` | `total_input_tokens`는 캐시된 부분을 포함한 프롬프트 전체다. 도구 사용 토큰은 따로 보고되고 입력 단가로 과금된다 |
   | `cacheReadTokens` | `total_cached_tokens` | 캐시에 적중한 프롬프트 토큰 |
   | `cacheWriteTokens` | 항상 0 | 자동(implicit) 캐시라 쓰기 요금이 없다 |
   | `outputTokens` | `total_output_tokens + total_thought_tokens` | 생각 토큰은 출력에 들어 있지 않고 출력 단가로 과금된다 |
 
-  `total_tool_use_tokens`는 서버 쪽 도구용이라 세지 않는다(이 콘솔은 쓰지
-  않는다).
+  `total_tool_use_tokens`는 API 문서에 "tool-use 프롬프트의 토큰 수"로 정의돼
+  있다. 서버 쪽 도구(URL 컨텍스트, 파일 검색, 도구 검색 등)가 모델에게 넣어 준
+  프롬프트이며, 요금 문서는 이를 입력 단가로 과금한다고 적는다("reported as
+  tool-use tokens and charged at the input token rate"). 그래서 새 입력에
+  더한다. 이 콘솔은 클라이언트 함수 도구만 쓰므로 보통 0이다. 문서의 예시
+  응답은 모두 이 값이 0이라, `total_input_tokens`와 겹치지 않는다는 점은
+  필드가 따로 정의된 것에서 판단했다.
 - **캐시**: 지정할 것이 없다. 앞부분이 같은 요청을 Gemini가 알아서 캐시한다
   (모델에 따라 최소 2,048~4,096토큰). 적중은 보장되지 않으며, 적중하면
   `total_cached_tokens`에 나타난다. 명시적 캐시는 쓰지 않는다.

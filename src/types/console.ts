@@ -20,7 +20,7 @@ export type ToolDecision = "pending" | "approved" | "rejected";
  * - pending: 사용자 승인을 기다린다.
  * - auto: 승인이 필요 없어 바로 실행했다.
  * - approved / rejected: 사용자가 결정했다.
- * - skipped: 요청 한도나 중단 때문에 실행하지 않았다.
+ * - skipped: 요청 한도나 중단 때문에 실행하지 않았다. 사유는 skipReason에 있다.
  */
 export interface ToolCallState {
   callId: string;
@@ -30,8 +30,16 @@ export interface ToolCallState {
   status: "pending" | "auto" | "approved" | "rejected" | "skipped";
   /** 모델에게 돌려보낸 결과. 아직 처리 전이거나 건너뛰었으면 없다. */
   result?: { content: string; isError: boolean };
+  /**
+   * 실행하지 않은 사유. status가 "skipped"일 때 항상 있고, 그 밖에는 없다.
+   * - limit: 메시지 하나당 요청 한도에 닿아 루프가 멈췄다.
+   * - aborted: 사용자가 중단했거나 대화를 바꿔 진행 중이던 턴이 버려졌다.
+   */
+  skipReason?: ToolSkipReason;
   decidedAt?: string;
 }
+
+export type ToolSkipReason = "limit" | "aborted";
 
 /** 승인 카드 하나. 메시지에서 지금 승인을 기다리는(또는 마지막으로 결정한) 호출이다. */
 export interface ToolApprovalCardData {

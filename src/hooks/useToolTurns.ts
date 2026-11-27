@@ -191,7 +191,7 @@ export function useToolTurns(deps: ToolTurnDeps) {
             case "end":
               if (event.reason === "limit") {
                 const now = formatNowTime();
-                conv.skipToolCalls(target, now);
+                conv.skipToolCalls(target, now, "limit");
                 conv.append(
                   conversationId,
                   [

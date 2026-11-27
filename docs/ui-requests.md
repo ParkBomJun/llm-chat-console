@@ -164,6 +164,39 @@ Claude가 맡지 않는 파일(`src/components/**` 중 `ChatConsole.tsx` 제외,
 - `ChatConsole.tsx`에서 이 값을 props로 내려 주는 일은 Claude가 한다. 받을
   컴포넌트와 prop 이름이 정해지면 알려 주면 된다.
 
+## 11. 2차 요청에서 생긴 필드
+
+`origin/ui`의 2차 커밋이 아직 이 브랜치에 병합되지 않아, 요청 문서의 원문을
+보지 못하고 요청 제목만으로 처리했다. 이름이나 모양이 요청과 다르면 알려 주면
+맞춘다.
+
+### 무료 등급 여부: `ModelInfo.hasFreeTier` (`@/core`)
+
+- 모든 모델에 있는 `boolean`이다. 지금 true인 모델은 `gemini-4-hydrogen`과
+  `gemini-3.5-flash-lite`다.
+- true여도 `pricing`은 유료 단가이고, 측정 패널의 비용은 늘 그 단가로
+  계산한다. 넣은 키가 어느 등급인지는 알 수 없다. 그래서 "무료 등급 키라면
+  실제 청구는 0일 수 있다"는 안내를 이 값이 true인 모델에만 붙이면 된다.
+- 8절에서 모델 id로 구분하던 부분은 이 필드로 바꾼다.
+
+### 실행하지 않은 도구 호출의 사유: `ToolCallState.skipReason`
+
+- `status`가 `"skipped"`일 때 항상 있고, 그 밖에는 없다.
+  타입은 `ToolSkipReason = "limit" | "aborted"`(`@/types/console`).
+- `limit`: 메시지 하나당 요청 한도(5회)에 닿아 루프가 멈췄다. 같은 턴 끝에
+  `loopStop` 안내 메시지가 따라온다.
+- `aborted`: 사용자가 중단했거나, 대화를 바꾸거나 지워서 진행 중이던 턴이
+  버려졌다.
+- 승인 카드가 대기 중이었다면 지금처럼 `decision: "rejected"`로 닫힌다.
+  카드 문구를 사유에 맞추려면 같은 `callId`의 `skipReason`을 보면 된다.
+
+### 오류의 `errorCode`, `retryable`: 아직 선택 항목이다
+
+훅이 만드는 오류와 초기 예시 대화에는 두 값이 항상 들어 있다. 타입만 아직
+선택이다. 지금 이 브랜치의 `ui-console.test.tsx`가 두 필드 없이
+`FakeErrorData`를 만들고 있어, 필수로 바꾸면 타입 검사가 깨지기 때문이다.
+2차 커밋이 병합되면 바로 필수로 바꾼다.
+
 ## 처리한 것 (`docs/core-requests.md`)
 
 | 요청 | 처리 |

@@ -6,7 +6,8 @@ export type ApiUsage = Partial<
     | "total_input_tokens"
     | "total_cached_tokens"
     | "total_output_tokens"
-    | "total_thought_tokens",
+    | "total_thought_tokens"
+    | "total_tool_use_tokens",
     number
   >
 >;
@@ -19,13 +20,16 @@ export type ApiUsage = Partial<
  * - 캐시는 자동(implicit)이라 쓰기 요금이 따로 없다. 캐시 쓰기는 항상 0이다.
  * - 생각 토큰(total_thought_tokens)은 total_output_tokens에 들어 있지 않고
  *   출력 단가로 과금된다. 둘을 더해 출력으로 센다.
- * - total_tool_use_tokens는 서버 쪽 도구용이다. 이 콘솔은 쓰지 않으므로 세지 않는다.
+ * - 도구 사용 토큰(total_tool_use_tokens)은 서버 쪽 도구가 모델에게 넣어 준
+ *   프롬프트의 토큰이다("tool-use prompt(s)"). total_input_tokens와 따로
+ *   보고되고 입력 단가로 과금되므로 새 입력에 더한다. 이 콘솔은 클라이언트
+ *   함수 도구만 써서 보통 0이지만, 0이 아니면 비용에서 빠지지 않게 한다.
  */
 export function toTokenUsage(usage: ApiUsage): TokenUsage {
   const total = usage.total_input_tokens ?? 0;
   const cached = Math.min(usage.total_cached_tokens ?? 0, total);
   return {
-    inputTokens: total - cached,
+    inputTokens: total - cached + (usage.total_tool_use_tokens ?? 0),
     outputTokens:
       (usage.total_output_tokens ?? 0) + (usage.total_thought_tokens ?? 0),
     cacheReadTokens: cached,

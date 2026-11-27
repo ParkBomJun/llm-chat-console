@@ -222,6 +222,52 @@ describe("Gemini 어댑터: 사용량 변환", () => {
     ).toBe(0);
   });
 
+  it("도구 사용 토큰은 새 입력에 더하고, 합은 여전히 API의 총 토큰 수와 같다", () => {
+    // total_tokens 5,555 = 입력 5,200 + 출력 20 + 생각 35 + 도구 사용 300
+    const usage = toTokenUsage({
+      total_input_tokens: 5200,
+      total_cached_tokens: 4096,
+      total_output_tokens: 20,
+      total_thought_tokens: 35,
+      total_tool_use_tokens: 300,
+    });
+
+    expect(usage).toEqual({
+      inputTokens: 1404,
+      outputTokens: 55,
+      cacheReadTokens: 4096,
+      cacheWriteTokens: 0,
+    });
+    expect(
+      usage.inputTokens + usage.cacheReadTokens + usage.outputTokens
+    ).toBe(5555);
+  });
+
+  it("도구 사용 토큰은 입력 단가로 계산되고 캐시 읽기에는 섞이지 않는다", () => {
+    const { pricing } = getModelById("gemini-4-hydrogen");
+    const base = {
+      total_input_tokens: 5200,
+      total_cached_tokens: 4096,
+      total_output_tokens: 20,
+      total_thought_tokens: 35,
+    };
+    const without = computeCost(pricing, toTokenUsage(base));
+    const withTools = computeCost(
+      pricing,
+      toTokenUsage({ ...base, total_tool_use_tokens: 300 })
+    );
+
+    // 300 × $1.50 / M
+    expect(withTools - without).toBeCloseTo(0.00045, 10);
+  });
+
+  it("도구 사용 토큰이 0이거나 없으면 결과가 같다", () => {
+    const base = { total_input_tokens: 138, total_output_tokens: 20 };
+    expect(toTokenUsage({ ...base, total_tool_use_tokens: 0 })).toEqual(
+      toTokenUsage(base)
+    );
+  });
+
   it("생각 토큰은 출력 단가로, 캐시분은 캐시 단가로 계산된다", () => {
     const { pricing } = getModelById("gemini-4-hydrogen");
     const usage = toTokenUsage({

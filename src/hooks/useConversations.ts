@@ -8,6 +8,7 @@ import type {
   Conversation,
   ModelId,
   ToolCallState,
+  ToolSkipReason,
 } from "@/types/console";
 import {
   applyProviderEvent,
@@ -164,9 +165,9 @@ export function useConversations() {
   );
 
   const skipToolCalls = useCallback(
-    (target: StreamTarget, decidedAt: string) => {
+    (target: StreamTarget, decidedAt: string, reason: ToolSkipReason) => {
       setConversations((prev) =>
-        skipUnresolvedToolCalls(prev, target, decidedAt)
+        skipUnresolvedToolCalls(prev, target, decidedAt, reason)
       );
     },
     []
