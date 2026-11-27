@@ -31,6 +31,13 @@ export function useProviderAccess() {
     });
   }, []);
 
+  /** 이 값을 넣으면 그 제공자의 키가 달라지는지(지워지는 경우 포함) */
+  const wouldChangeKey = useCallback(
+    (provider: string, key: string | null) =>
+      (keys[provider] ?? "") !== (key?.trim() ?? ""),
+    [keys]
+  );
+
   const providersWithKey = useMemo(() => Object.keys(keys), [keys]);
   const availableModels = useMemo(
     () => getAvailableModels(providersWithKey),
@@ -67,6 +74,7 @@ export function useProviderAccess() {
     isModelAvailable,
     adapterFactoryFor,
     setProviderKey,
+    wouldChangeKey,
     system,
     setSystem,
   };

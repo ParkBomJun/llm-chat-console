@@ -17,6 +17,7 @@ import { pendingAssistantMessage } from "./turnMessages";
 import { useAuditLog } from "./useAuditLog";
 import { useConversations } from "./useConversations";
 import { useProviderAccess } from "./useProviderAccess";
+import { useProviderKeyGuard } from "./useProviderKeyGuard";
 import { useProviderStream } from "./useProviderStream";
 import { useSessionStorage } from "./useSessionStorage";
 import { useTelemetry } from "./useTelemetry";
@@ -101,6 +102,8 @@ export function useChatSession({
     conv.interruptStreaming();
     turns.cancelActive();
   }, [conv, stream, turns]);
+
+  const setProviderKey = useProviderKeyGuard(access, turns, cancelActiveStream);
 
   const send = useCallback(
     (rawPrompt: string, mockScenario?: SimulationMode): boolean => {
@@ -271,7 +274,7 @@ export function useChatSession({
     approvalBlockedProviders,
     availableModels: access.availableModels,
     providersWithKey: access.providersWithKey,
-    setProviderKey: access.setProviderKey,
+    setProviderKey,
     system: access.system,
     setSystem: access.setSystem,
     telemetry: telemetry.entries,

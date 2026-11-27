@@ -255,6 +255,23 @@ export function useToolTurns(deps: ToolTurnDeps) {
     }
   }, []);
 
+  /** 지금 스트림을 돌리고 있는 턴의 모델. 도는 턴이 없으면 null */
+  const activeModelId = useCallback(
+    () => turnsRef.current.get(activeTurnIdRef.current ?? "")?.modelId ?? null,
+    []
+  );
+
+  /**
+   * 조건에 맞는 모델의 턴을 메모리에서 버린다. 화면의 호출 상태는 건드리지
+   * 않으므로, 승인 대기 중이던 호출은 대기 상태로 남는다. 그 호출을 결정하면
+   * 대화 기록에서 턴을 되살리며, 그때의 키로 어댑터를 새로 만든다.
+   */
+  const forgetModels = useCallback((matches: (modelId: string) => boolean) => {
+    for (const [turnId, rt] of turnsRef.current) {
+      if (matches(rt.modelId)) turnsRef.current.delete(turnId);
+    }
+  }, []);
+
   /** 승인 처리(useToolApproval)가 턴을 찾아 이어 돌릴 때 쓴다. */
   const getTurn = useCallback(
     (turnId: string) => turnsRef.current.get(turnId),
@@ -272,5 +289,7 @@ export function useToolTurns(deps: ToolTurnDeps) {
     adoptTurn,
     cancelActive,
     forget,
+    activeModelId,
+    forgetModels,
   };
 }

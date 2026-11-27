@@ -365,6 +365,7 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
      │                         ├─ useProviderStream  이벤트 스트림 실행, 중단
      │                         ├─ useToolTurns       도구 루프를 상태에 반영
      │                         ├─ useToolApproval    승인·거절 처리
+     │                         ├─ useProviderKeyGuard 키가 바뀌면 그 키를 쓰던 턴을 끊음
      │                         └─ useSessionStorage  저장소에서 불러오기, 자동 저장
      │                              └─ useSessionPersistence ── src/storage
      └─ onProviderEvent로 어댑터 이벤트를 구독 (스크롤 따라가기)
@@ -392,6 +393,13 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
   어댑터를, `anthropic`이나 `gemini`이고 그 키가 있으면 해당 어댑터를 만든다.
 - 스트리밍 도중 멈추거나 대화를 전환하면 스트림을 끊고, 채우던 말풍선과 그
   턴에 남은 도구 호출을 닫는다.
+- 턴은 시작할 때 만든 어댑터(그때의 키)를 끝까지 쓴다. 그래서 키를 지우거나
+  바꾸면(`useProviderKeyGuard`) 그 제공자의 모델로 받던 응답을 중단으로
+  마무리하고, 메모리에 있던 그 제공자의 턴을 버린다. 예전 키로는 더 요청이
+  나가지 않는다. 승인 대기 중이던 호출은 대기 상태로 남고, 결정할 때 대화
+  기록에서 턴을 되살린다. 새 키가 있으면 그 키로 이어 가고, 없으면 아래 "저장"
+  절의 "키가 없는 동안의 결정"과 같은 흐름이 된다. 같은 키를 다시 넣거나 다른
+  제공자의 키를 바꾸는 것은 영향을 주지 않는다.
 - 컴포넌트는 상태를 그리고 동작만 호출한다. 타이머나 제공자 세부 사항을 직접
   다루지 않는다.
 
