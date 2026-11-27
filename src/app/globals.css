@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+:root,
+:root[data-theme="light"] {
+  --bg-canvas: #f5f2eb;
+  --bg-panel: #ece8de;
+  --bg-elevated: #faf8f4;
+  --bg-subtle: #e2ddd1;
+  --bg-code: #181b1a;
+  --bg-code-header: #232826;
+  --fg-code: #ece8df;
+
+  --fg-primary: #181917;
+  --fg-secondary: #434641;
+  --fg-muted: #62665f;
+
+  --border-hairline: #cfc9ba;
+  --border-strong: #948e7f;
+
+  --accent-primary: #b84326;
+  --accent-primary-hover: #99351c;
+  --accent-primary-fg: #ffffff;
+  --accent-soft: #f6e3dc;
+
+  --teal-ink: #145e50;
+  --teal-soft: #dbf0eb;
+
+  --amber-ink: #82530b;
+  --amber-soft: #f7ebd2;
+
+  --danger-ink: #9e2222;
+  --danger-soft: #f9dfdf;
+
+  --focus-ring: #b84326;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #121413;
+  --bg-panel: #181b1a;
+  --bg-elevated: #1f2321;
+  --bg-subtle: #282d2b;
+  --bg-code: #0d0f0e;
+  --bg-code-header: #161a18;
+  --fg-code: #ece8df;
+
+  --fg-primary: #ece8df;
+  --fg-secondary: #c0bcb2;
+  --fg-muted: #939087;
+
+  --border-hairline: #2e3431;
+  --border-strong: #535b57;
+
+  --accent-primary: #e46b4b;
+  --accent-primary-hover: #f08062;
+  --accent-primary-fg: #141210;
+  --accent-soft: #35201a;
+
+  --teal-ink: #63d4bc;
+  --teal-soft: #15322c;
+
+  --amber-ink: #f2be63;
+  --amber-soft: #332713;
+
+  --danger-ink: #f68787;
+  --danger-soft: #361b1b;
+
+  --focus-ring: #f0957a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans-ui), "Malgun Gothic", "Apple SD Gothic Neo",
+    system-ui, sans-serif;
+  --font-mono: var(--font-mono-ui), "Consolas", "Courier New", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--fg-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* 키보드 탐색 시 모든 대화형 요소에 명확한 포커스 링 표시 */
+:focus-visible {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+.font-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulseBar {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleX(0.45);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.animate-pulse-bar {
+  animation: pulseBar 1.2s ease-in-out infinite;
+  transform-origin: left center;
+}
