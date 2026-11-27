@@ -6,6 +6,11 @@ import type { ProviderEvent } from "@/core";
 import type { ChatMessage, SimulationMode } from "@/types/console";
 import type { KeyValueStore } from "@/storage";
 import { toProviderHistory } from "./providerHistory";
+import {
+  appendKeyRequiredNotice,
+  providersBlockingApproval,
+  sendsMockHistory,
+} from "./sessionNotices";
 import { buildTelemetryCsv } from "./telemetryExport";
 import { formatNowTime, formatShortTime } from "./time";
 import { pendingAssistantMessage } from "./turnMessages";
@@ -80,15 +85,14 @@ export function useChatSession({
   });
   const isRestoring = storage.status === "loading";
 
+  const activeMessages = conv.activeConversation?.messages ?? [];
   // 가짜(mock) 응답이 든 대화를 실제 제공자에게 보내게 되는지
-  const sendsFakeHistory =
-    getModelById(selectedModelId).provider !== "mock" &&
-    (conv.activeConversation?.messages ?? []).some(
-      (m) =>
-        m.role === "assistant" &&
-        !m.localOnly &&
-        getModelById(m.modelId ?? "").provider === "mock"
-    );
+  const sendsFakeHistory = sendsMockHistory(selectedModelId, activeMessages);
+  // 승인 대기 호출이 있지만 키가 없어 결정할 수 없는 제공자
+  const approvalBlockedProviders = providersBlockingApproval(
+    activeMessages,
+    access.providersWithKey
+  );
 
   /** 진행 중인 스트림을 끊고, 채우던 말풍선과 남은 도구 호출을 닫는다. */
   const cancelActiveStream = useCallback(() => {
@@ -201,6 +205,9 @@ export function useChatSession({
       access.adapterFactoryFor(modelId)?.({ seed: peekUid() }) ?? null,
     system: access.system,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
+    // 조용히 넘어가지 않도록 대화에 안내를 남긴다.
+    onKeyRequired: (conversationId, modelId) =>
+      appendKeyRequiredNotice(conv, nextUid, conversationId, modelId),
   });
 
   const selectConversation = useCallback(
@@ -261,6 +268,7 @@ export function useChatSession({
     activeConversation: conv.activeConversation,
     selectedModelId,
     sendsFakeHistory,
+    approvalBlockedProviders,
     availableModels: access.availableModels,
     providersWithKey: access.providersWithKey,
     setProviderKey: access.setProviderKey,

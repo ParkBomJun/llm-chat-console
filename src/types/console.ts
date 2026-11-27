@@ -58,15 +58,12 @@ export interface ToolApprovalCardData {
 export interface FakeErrorData {
   /** 표시용 식별자. providerCode가 있으면 그 값, 없으면 errorCode와 같다. */
   code: string;
-  /**
-   * 계약의 오류 분류. 분기에는 이 값을 쓴다. 훅이 만드는 오류에는 항상 있다.
-   * (화면 쪽 테스트가 이 필드 없이 값을 만들고 있어 아직 선택 항목이다.)
-   */
-  errorCode?: ProviderErrorCode;
+  /** 계약의 오류 분류. 분기에는 이 값을 쓴다. */
+  errorCode: ProviderErrorCode;
   /** 제공자가 준 원래 식별자 */
   providerCode?: string;
-  /** 같은 요청을 다시 보내 볼 만한 오류인지. 훅이 만드는 오류에는 항상 있다. */
-  retryable?: boolean;
+  /** 같은 요청을 다시 보내 볼 만한 오류인지 */
+  retryable: boolean;
   title: string;
   detail: string;
   retryPrompt: string;
@@ -104,6 +101,11 @@ export interface ChatMessage {
   interruptedBy?: "reload";
   /** 도구 요청 반복이 한도에 닿아 멈췄음을 알리는 안내 메시지에만 있다. */
   loopStop?: { reason: "limit"; requestCount: number; maxRequests: number };
+  /**
+   * 승인이나 거절을 눌렀지만 그 제공자의 키가 없어 처리하지 못했음을 알리는
+   * 안내 메시지에만 있다. provider는 키가 필요한 제공자의 id다.
+   */
+  keyRequired?: { provider: string };
   /** true면 화면에만 보이고 모델에게 보내는 대화 기록에는 넣지 않는다. */
   localOnly?: boolean;
   fakeError?: FakeErrorData;

@@ -74,9 +74,9 @@ function isErrorData(v: unknown): boolean {
     str(v.title) &&
     str(v.detail) &&
     str(v.retryPrompt) &&
-    opt(v.errorCode, str) &&
+    str(v.errorCode) &&
     opt(v.providerCode, str) &&
-    opt(v.retryable, bool) &&
+    bool(v.retryable) &&
     opt(v.retried, bool)
   );
 }
@@ -96,6 +96,7 @@ export function isChatMessage(v: unknown): v is ChatMessage {
     opt(v.requestIndex, num) &&
     opt(v.requestSystem, str) &&
     opt(v.interruptedBy, oneOf("reload")) &&
+    opt(v.keyRequired, (k) => isRec(k) && str(k.provider)) &&
     opt(v.toolApproval, isApprovalCard) &&
     opt(v.toolCalls, (calls) => all(calls, isToolCall)) &&
     opt(v.providerMessage, isProviderMessage) &&

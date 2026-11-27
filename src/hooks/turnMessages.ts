@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_REQUESTS } from "@/core";
+import { DEFAULT_MAX_REQUESTS, getProviderInfo } from "@/core";
 import type { ChatMessage, ModelId } from "@/types/console";
 import { describeLoopLimit } from "./toolDecision";
 
@@ -44,5 +44,30 @@ export function loopLimitNotice(
       requestCount,
       maxRequests: DEFAULT_MAX_REQUESTS,
     },
+  };
+}
+
+/**
+ * 승인 대기 중인 호출을 결정하려 했지만 그 제공자의 키가 없을 때 붙이는 화면
+ * 전용 안내. 새로 고치면 키가 지워지므로, 불러온 대화에서 흔히 생긴다.
+ */
+export function keyRequiredNotice(
+  id: string,
+  modelId: ModelId,
+  timestamp: string,
+  provider: string
+): ChatMessage {
+  const name = getProviderInfo(provider).name;
+  return {
+    id,
+    role: "assistant",
+    modelId,
+    content:
+      `*(이 승인 요청은 ${name} 모델이 보낸 것인데, 지금 ${name} API 키가 없어 ` +
+      `결정을 처리하지 못했습니다. 새로 고치면 키가 지워집니다. 설정에서 ${name} ` +
+      "키를 다시 넣은 뒤 승인하거나 거절해 주세요. 결정은 아직 기록되지 않았습니다.)*",
+    timestamp,
+    localOnly: true,
+    keyRequired: { provider },
   };
 }
