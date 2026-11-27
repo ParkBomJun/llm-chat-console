@@ -25,8 +25,10 @@ interface ConversationSidebarProps {
 }
 
 function StatusChip({ conversation }: { conversation: Conversation }) {
-  const hasPendingTool = conversation.messages.some(
-    (m) => m.toolApproval?.decision === "pending"
+  const hasPendingTool = conversation.messages.some((m) =>
+    m.toolCalls
+      ? m.toolCalls.some((c) => c.status === "pending")
+      : m.toolApproval?.decision === "pending"
   );
   const hasError = conversation.messages.some(
     (m) => m.fakeError && !m.fakeError.retried
@@ -34,7 +36,7 @@ function StatusChip({ conversation }: { conversation: Conversation }) {
 
   if (hasPendingTool) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-[4px] border border-dashed border-[var(--amber-ink)] bg-[var(--amber-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--amber-ink)]">
+      <span className="inline-flex items-center gap-1 rounded border border-[var(--amber-ink)] bg-[var(--amber-soft)] px-2 py-0 text-[11px] font-medium leading-5 text-[var(--amber-ink)]">
         <IconShieldAlert className="h-3 w-3 shrink-0" />
         승인 대기
       </span>
@@ -43,15 +45,15 @@ function StatusChip({ conversation }: { conversation: Conversation }) {
 
   if (hasError) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-[4px] border border-double border-[var(--danger-ink)] bg-[var(--danger-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--danger-ink)]">
+      <span className="inline-flex items-center gap-1 rounded border border-[var(--danger-ink)] bg-[var(--danger-soft)] px-2 py-0 text-[11px] font-medium leading-5 text-[var(--danger-ink)]">
         <IconAlertTriangle className="h-3 w-3 shrink-0" />
-        오류 포함
+        오류
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--fg-secondary)]">
+    <span className="text-[11px] text-[var(--fg-muted)]">
       {conversation.summaryTag}
     </span>
   );
@@ -70,12 +72,12 @@ export function ConversationSidebar({
 }: ConversationSidebarProps) {
   const content = (
     <div className="flex h-full flex-col bg-[var(--bg-panel)] text-[var(--fg-primary)]">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3">
         <div>
-          <h2 className="text-xs font-bold tracking-wider uppercase text-[var(--fg-secondary)]">
+          <h2 className="text-xs font-bold text-[var(--fg-secondary)]">
             대화 세션 목록
           </h2>
-          <p className="mt-0.5 text-[11px] text-[var(--fg-muted)]">
+          <p className="mt-1 text-[11px] text-[var(--fg-muted)]">
             총 <span className="font-tabular">{conversations.length}</span>개 세션
           </p>
         </div>
@@ -83,39 +85,39 @@ export function ConversationSidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="대화 목록 패널 닫기"
-          className="inline-flex xl:hidden items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-1.5 text-[var(--fg-primary)] cursor-pointer"
+          className="inline-flex items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 text-[var(--fg-primary)] xl:hidden cursor-pointer"
         >
           <IconX className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="p-3">
+      <div className="p-4">
         <button
           type="button"
           onClick={() => {
             onCreateConversation();
             onCloseMobile();
           }}
-          className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3 py-2.5 text-sm font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer"
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-3 py-2 text-sm font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer"
         >
           <IconPlus className="h-4 w-4 shrink-0" />
           <span>새 대화</span>
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
+      <div className="flex-1 overflow-y-auto px-4 pb-4">
         {conversations.length === 0 ? (
-          <div className="rounded-md border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4 text-center">
-            <IconFolderOpen className="mx-auto h-6 w-6 text-[var(--fg-muted)]" />
+          <div className="rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] p-4 text-center">
+            <IconFolderOpen className="mx-auto h-5 w-5 text-[var(--fg-muted)]" />
             <p className="mt-2 text-xs font-semibold text-[var(--fg-primary)]">
               저장된 대화가 없습니다
             </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[var(--fg-muted)]">
-              위의 새 대화 버튼을 누르거나 초기 가짜 대화 3건을 복원할 수 있습니다.
+            <p className="mt-1 text-xs leading-relaxed text-[var(--fg-muted)]">
+              새 대화를 만들거나 초기 가짜 대화 3건을 복원할 수 있습니다.
             </p>
           </div>
         ) : (
-          <ul className="space-y-1.5" aria-label="대화 목록">
+          <ul className="space-y-2" aria-label="대화 목록">
             {conversations.map((conv) => {
               const isSelected = conv.id === activeConversationId;
               return (
@@ -123,7 +125,7 @@ export function ConversationSidebar({
                   <div
                     className={`flex items-stretch rounded-md border transition-colors ${
                       isSelected
-                        ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xs"
+                        ? "border-[var(--border-emphasis)] bg-[var(--bg-elevated)]"
                         : "border-[var(--border-hairline)] bg-transparent hover:bg-[var(--bg-elevated)]"
                     }`}
                   >
@@ -134,18 +136,16 @@ export function ConversationSidebar({
                         onSelectConversation(conv.id);
                         onCloseMobile();
                       }}
-                      className="flex flex-1 flex-col items-start gap-1.5 p-2.5 text-left cursor-pointer min-w-0"
+                      className="flex min-w-0 flex-1 flex-col items-start gap-1 p-3 text-left cursor-pointer"
                     >
-                      <div className="flex w-full items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className={`h-3.5 w-1 shrink-0 rounded-xs ${
+                      <div className="flex w-full items-center gap-2">
+                        <IconMessage
+                          className={`h-3.5 w-3.5 shrink-0 ${
                             isSelected
-                              ? "bg-[var(--accent-primary)]"
-                              : "bg-transparent"
+                              ? "text-[var(--accent-primary)]"
+                              : "text-[var(--fg-muted)]"
                           }`}
                         />
-                        <IconMessage className="h-3.5 w-3.5 shrink-0 text-[var(--fg-muted)]" />
                         <span
                           className={`truncate text-xs ${
                             isSelected
@@ -157,10 +157,13 @@ export function ConversationSidebar({
                         </span>
                       </div>
 
-                      <div className="flex w-full flex-wrap items-center justify-between gap-1 pl-2.5">
+                      <div className="flex w-full flex-wrap items-center justify-between gap-1 pl-5">
                         <StatusChip conversation={conv} />
-                        <span className="font-tabular text-[11px] text-[var(--fg-muted)]">
-                          {conv.selectedModelId} · {conv.updatedAt}
+                        <span className="text-[11px] text-[var(--fg-muted)]">
+                          <span className="font-mono">
+                            {conv.selectedModelId}
+                          </span>{" "}
+                          · <span className="font-tabular">{conv.updatedAt}</span>
                         </span>
                       </div>
                     </button>
@@ -170,7 +173,7 @@ export function ConversationSidebar({
                       onClick={() => onDeleteConversation(conv.id)}
                       aria-label={`${conv.title} 대화 삭제`}
                       title="대화 삭제"
-                      className="flex items-center px-2 text-[var(--fg-muted)] hover:text-[var(--danger-ink)] cursor-pointer border-l border-[var(--border-hairline)]"
+                      className="flex items-center border-l border-[var(--border-hairline)] px-2 text-[var(--fg-muted)] hover:text-[var(--danger-ink)] cursor-pointer"
                     >
                       <IconTrash className="h-3.5 w-3.5" />
                     </button>
@@ -182,12 +185,12 @@ export function ConversationSidebar({
         )}
       </div>
 
-      <div className="border-t border-[var(--border-hairline)] p-3 space-y-1.5">
+      <div className="space-y-2 border-t border-[var(--border-hairline)] p-4">
         {conversations.length > 0 ? (
           <button
             type="button"
             onClick={onClearAllConversations}
-            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--fg-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--fg-primary)] cursor-pointer"
+            className="flex w-full items-center justify-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--fg-secondary)] hover:border-[var(--border-card)] hover:text-[var(--fg-primary)] cursor-pointer"
           >
             <IconTrash className="h-3.5 w-3.5 shrink-0" />
             <span>빈 상태 확인 (대화 모두 비우기)</span>
@@ -196,7 +199,7 @@ export function ConversationSidebar({
         <button
           type="button"
           onClick={onRestoreDefaults}
-          className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--fg-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--fg-primary)] cursor-pointer"
+          className="flex w-full items-center justify-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--fg-secondary)] hover:border-[var(--border-card)] hover:text-[var(--fg-primary)] cursor-pointer"
         >
           <IconRotateCcw className="h-3.5 w-3.5 shrink-0" />
           <span>기본 가짜 데이터 초기화</span>
@@ -226,7 +229,7 @@ export function ConversationSidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-50 h-full w-[min(86vw,320px)] border-r border-[var(--border-strong)] shadow-xl">
+          <div className="relative z-50 h-full w-[min(86vw,320px)] border-r border-[var(--border-card)] shadow-xl">
             {content}
           </div>
         </div>

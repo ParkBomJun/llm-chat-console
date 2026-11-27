@@ -11,6 +11,7 @@ import { ChatComposer } from "./ChatComposer";
 import { ConsoleHeader } from "./ConsoleHeader";
 import { ConversationSidebar } from "./ConversationSidebar";
 import { MessageFeed } from "./MessageFeed";
+import { SessionSubheader } from "./SessionSubheader";
 import { SettingsPanel } from "./SettingsPanel";
 import { SystemPromptBar } from "./SystemPromptBar";
 import { TelemetryPanel } from "./TelemetryPanel";
@@ -52,6 +53,7 @@ export function ChatConsole() {
     activeConversation,
     activeConversationId,
     selectedModelId,
+    sendsFakeHistory,
     availableModels,
     providersWithKey,
     setProviderKey,
@@ -103,9 +105,10 @@ export function ChatConsole() {
   const handleToolDecision = (
     conversationId: string,
     messageId: string,
-    decision: "approved" | "rejected"
+    decision: "approved" | "rejected",
+    callId?: string
   ) => {
-    if (session.decideTool(conversationId, messageId, decision)) {
+    if (session.decideTool(conversationId, messageId, decision, callId)) {
       scrollFeedSoon(40);
     }
   };
@@ -175,22 +178,10 @@ export function ChatConsole() {
           aria-label="채팅 영역"
           className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]"
         >
-          {/* 현재 세션 상태 표시줄 */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 sm:px-5">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[var(--fg-primary)] sm:text-sm">
-                {activeConversation
-                  ? activeConversation.title
-                  : "선택된 대화가 없습니다"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] text-[var(--fg-secondary)]">
-              <span className="font-tabular rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-0.5">
-                활성 모델: <strong>{selectedModel.name}</strong> (
-                {selectedModel.tierLabel})
-              </span>
-            </div>
-          </div>
+          <SessionSubheader
+            conversationTitle={activeConversation?.title ?? null}
+            selectedModel={selectedModel}
+          />
 
           <SystemPromptBar system={system} onSystemChange={setSystem} />
 
@@ -213,10 +204,12 @@ export function ChatConsole() {
             onStop={session.stop}
             isGenerating={isGenerating}
             selectedModelId={selectedModelId}
+            sendsFakeHistory={sendsFakeHistory}
             availableModels={availableModels}
             providersWithKey={providersWithKey}
             onModelChange={session.changeModel}
             onOpenSettings={() => setSettingsOpen(true)}
+            onCreateConversation={handleCreateConversation}
             simulationMode={session.simulationMode}
             onSimulationModeChange={session.setSimulationMode}
             composerRef={composerRef}

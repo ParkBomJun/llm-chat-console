@@ -8,44 +8,43 @@ interface ThemeSwitcherProps {
   onChange: (next: ThemePreference) => void;
 }
 
-const OPTIONS: ReadonlyArray<{
-  value: ThemePreference;
-  label: string;
-  Icon: typeof IconMonitor;
-}> = [
-  { value: "system", label: "시스템", Icon: IconMonitor },
-  { value: "light", label: "라이트", Icon: IconSun },
-  { value: "dark", label: "다크", Icon: IconMoon },
-];
+const LABELS: Record<ThemePreference, string> = {
+  system: "시스템 테마",
+  light: "라이트 테마",
+  dark: "다크 테마",
+};
 
+function nextPreference(current: ThemePreference): ThemePreference {
+  if (current === "system") {
+    const isDarkNow =
+      typeof document !== "undefined" &&
+      document.documentElement.getAttribute("data-theme") === "dark";
+    return isDarkNow ? "light" : "dark";
+  }
+  if (current === "dark") return "light";
+  return "system";
+}
+
+/** 단일 아이콘 테마 전환 버튼 (시스템 / 라이트 / 다크 순환) */
 export function ThemeSwitcher({ preference, onChange }: ThemeSwitcherProps) {
+  const Icon =
+    preference === "light"
+      ? IconSun
+      : preference === "dark"
+        ? IconMoon
+        : IconMonitor;
+  const currentLabel = LABELS[preference];
+  const nextLabel = LABELS[nextPreference(preference)];
+
   return (
-    <div
-      role="group"
-      aria-label="테마 모드 선택"
-      className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-0.5"
+    <button
+      type="button"
+      onClick={() => onChange(nextPreference(preference))}
+      aria-label={`화면 테마 전환 (현재: ${currentLabel}, 클릭 시 ${nextLabel})`}
+      title={`현재 ${currentLabel} · 클릭하면 ${nextLabel}로 전환`}
+      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--fg-primary)] hover:border-[var(--border-card)] cursor-pointer"
     >
-      {OPTIONS.map(({ value, label, Icon }) => {
-        const active = preference === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(value)}
-            title={`${label} 테마`}
-            className={`inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-xs transition-colors cursor-pointer ${
-              active
-                ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-semibold text-[var(--fg-primary)] shadow-2xs"
-                : "border border-transparent text-[var(--fg-secondary)] hover:text-[var(--fg-primary)]"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline">{label}</span>
-            <span className="sr-only sm:hidden">{label}</span>
-          </button>
-        );
-      })}
-    </div>
+      <Icon className="h-4 w-4 shrink-0" />
+    </button>
   );
 }

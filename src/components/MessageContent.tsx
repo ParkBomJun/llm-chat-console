@@ -55,7 +55,7 @@ function InlineFormattedLine({ text }: { text: string }) {
           return (
             <code
               key={idx}
-              className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[0.85em] text-[var(--fg-primary)]"
+              className="rounded bg-[var(--bg-subtle)] px-1 py-0 font-mono text-[0.86em] text-[var(--fg-primary)]"
             >
               {tok.slice(1, -1)}
             </code>
@@ -96,9 +96,9 @@ function CodeBlockView({
   };
 
   return (
-    <div className="my-2 max-w-full overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--bg-code)] text-[var(--fg-code)]">
-      <div className="flex items-center justify-between gap-2 border-b border-[#343a37] bg-[var(--bg-code-header)] px-3 py-1.5 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-mono uppercase tracking-wider text-[#c5c1b8]">
+    <div className="my-2 max-w-full overflow-hidden rounded-md border border-[var(--border-card)] bg-[var(--bg-code)] text-[var(--fg-code)]">
+      <div className="flex items-center justify-between gap-2 border-b border-[#343a37] bg-[var(--bg-code-header)] px-3 py-1 text-xs">
+        <span className="inline-flex items-center gap-2 font-mono uppercase tracking-wider text-[#c5c1b8]">
           <IconTerminal className="h-3.5 w-3.5 shrink-0" />
           {language}
         </span>
@@ -106,7 +106,7 @@ function CodeBlockView({
           type="button"
           onClick={handleCopy}
           aria-label={copied ? "코드 복사 완료" : "코드 블록 복사"}
-          className="inline-flex items-center gap-1 rounded-[4px] border border-[#49514d] bg-[#2c3330] px-2 py-0.5 text-xs text-[#ece8df] hover:bg-[#38403d] cursor-pointer"
+          className="inline-flex items-center gap-1 rounded border border-[#49514d] bg-[#2c3330] px-2 py-1 text-xs text-[#ece8df] hover:bg-[#38403d] cursor-pointer"
         >
           {copied ? (
             <>
@@ -121,13 +121,13 @@ function CodeBlockView({
           )}
         </button>
       </div>
-      <pre className="max-w-full overflow-x-auto p-2.5 font-mono text-xs leading-relaxed">
+      <pre className="max-w-full overflow-x-auto p-3 font-mono text-xs leading-relaxed">
         <code>
           {code}
           {showCursor ? (
             <span
               aria-label="응답 스트리밍 중"
-              className="ml-0.5 inline-block h-3.5 w-2 translate-y-0.5 bg-[var(--accent-primary)] animate-pulse"
+              className="ml-1 inline-block h-3.5 w-2 translate-y-0.5 bg-[var(--accent-primary)] animate-pulse"
             />
           ) : null}
         </code>
@@ -166,7 +166,7 @@ export function MessageContent({ content, isStreaming }: MessageContentProps) {
               {isStreaming && isLastPara ? (
                 <span
                   aria-label="응답 스트리밍 중"
-                  className="ml-0.5 inline-block h-4 w-2 translate-y-0.5 bg-[var(--accent-primary)] animate-pulse"
+                  className="ml-1 inline-block h-4 w-2 translate-y-0.5 bg-[var(--accent-primary)] animate-pulse"
                 />
               ) : null}
             </p>

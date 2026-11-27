@@ -5,31 +5,34 @@
   --bg-canvas: #f5f2eb;
   --bg-panel: #ece8de;
   --bg-elevated: #faf8f4;
-  --bg-subtle: #e2ddd1;
+  --bg-subtle: #e4dfd3;
   --bg-code: #181b1a;
   --bg-code-header: #232826;
   --fg-code: #ece8df;
 
   --fg-primary: #181917;
-  --fg-secondary: #434641;
-  --fg-muted: #62665f;
+  --fg-secondary: #3f423d;
+  --fg-muted: #555952;
 
-  --border-hairline: #cfc9ba;
-  --border-strong: #948e7f;
+  /* 테두리 3단계: 1) 구획 가는 선, 2) 카드 1px 선, 3) 강조 선 */
+  --border-hairline: #d6d0c2;
+  --border-card: #b8b1a0;
+  --border-emphasis: #b84326;
+  --border-strong: var(--border-card);
 
   --accent-primary: #b84326;
   --accent-primary-hover: #99351c;
   --accent-primary-fg: #ffffff;
-  --accent-soft: #f6e3dc;
+  --accent-soft: #f3e2db;
 
-  --teal-ink: #145e50;
-  --teal-soft: #dbf0eb;
+  --teal-ink: #135c4e;
+  --teal-soft: #dcf0eb;
 
-  --amber-ink: #82530b;
-  --amber-soft: #f7ebd2;
+  --amber-ink: #7a4d08;
+  --amber-soft: #f6ead0;
 
-  --danger-ink: #9e2222;
-  --danger-soft: #f9dfdf;
+  --danger-ink: #991f1f;
+  --danger-soft: #f9e0e0;
 
   --focus-ring: #b84326;
   color-scheme: light;
@@ -38,32 +41,35 @@
 :root[data-theme="dark"] {
   --bg-canvas: #121413;
   --bg-panel: #181b1a;
-  --bg-elevated: #1f2321;
-  --bg-subtle: #282d2b;
+  --bg-elevated: #1e2220;
+  --bg-subtle: #262b29;
   --bg-code: #0d0f0e;
   --bg-code-header: #161a18;
   --fg-code: #ece8df;
 
   --fg-primary: #ece8df;
-  --fg-secondary: #c0bcb2;
-  --fg-muted: #939087;
+  --fg-secondary: #c4c0b6;
+  --fg-muted: #9e9b91;
 
-  --border-hairline: #2e3431;
-  --border-strong: #535b57;
+  /* 테두리 3단계: 1) 구획 가는 선, 2) 카드 1px 선, 3) 강조 선 */
+  --border-hairline: #2a302d;
+  --border-card: #434b47;
+  --border-emphasis: #e46b4b;
+  --border-strong: var(--border-card);
 
   --accent-primary: #e46b4b;
   --accent-primary-hover: #f08062;
   --accent-primary-fg: #141210;
-  --accent-soft: #35201a;
+  --accent-soft: #2e1d18;
 
-  --teal-ink: #63d4bc;
-  --teal-soft: #15322c;
+  --teal-ink: #66d6be;
+  --teal-soft: #15312b;
 
-  --amber-ink: #f2be63;
-  --amber-soft: #332713;
+  --amber-ink: #f3c168;
+  --amber-soft: #312512;
 
-  --danger-ink: #f68787;
-  --danger-soft: #361b1b;
+  --danger-ink: #f78c8c;
+  --danger-soft: #351b1b;
 
   --focus-ring: #f0957a;
   color-scheme: dark;
@@ -89,7 +95,6 @@ body {
   overflow-x: hidden;
 }
 
-/* 키보드 탐색 시 모든 대화형 요소에 명확한 포커스 링 표시 */
 :focus-visible {
   outline: 2px solid var(--focus-ring) !important;
   outline-offset: 2px !important;
@@ -98,6 +103,10 @@ body {
 .font-tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.masked-secret-input {
+  -webkit-text-security: disc;
 }
 
 @keyframes pulseBar {

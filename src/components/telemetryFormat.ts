@@ -1,15 +1,30 @@
 import type { ModelPricing } from "@/core";
 import type { TelemetryEntry } from "@/types/console";
 
-/** 모델 선택 목록에 표시할 단가 문자열 (통화 단위 포함) */
+/** 무료 등급이 제공되어 측정 비용이 유료 표준 단가 기준임을 안내해야 하는 모델 */
+const FREE_TIER_MODEL_IDS: ReadonlySet<string> = new Set([
+  "gemini-4-hydrogen",
+  "gemini-3.5-flash-lite",
+]);
+
+export function hasFreeTierPricing(modelId: string): boolean {
+  return FREE_TIER_MODEL_IDS.has(modelId);
+}
+
+/** 모델 선택 목록에 표시할 100만 토큰당(MTok) 단가 문자열 (통화 단위 포함) */
 export function formatModelRateLabel(pricing: ModelPricing): string {
-  if (pricing.currency === "CU") {
-    return `${pricing.inputPerMTok / 1000}/${pricing.outputPerMTok / 1000} CU/1k`;
-  }
   if (pricing.currency === "USD") {
     return `$${pricing.inputPerMTok}/$${pricing.outputPerMTok} USD/MTok`;
   }
   return `${pricing.inputPerMTok}/${pricing.outputPerMTok} ${pricing.currency}/MTok`;
+}
+
+/** 캐시 읽기·쓰기를 제외한 순수 신규 입력 토큰 수 */
+export function getUncachedInputTokens(entry: TelemetryEntry): number {
+  return Math.max(
+    0,
+    entry.inputTokens - entry.cacheReadTokens - entry.cacheWriteTokens
+  );
 }
 
 /**
@@ -22,7 +37,9 @@ export function formatTelemetryCost(amount: number, currency: string): string {
     return `${amount.toFixed(2)} CU`;
   }
   const fixed6 = amount.toFixed(6);
-  const trimmed = fixed6.replace(/(\.\d{4}\d*?)0+$/, "$1").replace(/(\.\d{4})00$/, "$1");
+  const trimmed = fixed6
+    .replace(/(\.\d{4}\d*?)0+$/, "$1")
+    .replace(/(\.\d{4})00$/, "$1");
   if (currency === "USD") {
     return `$${trimmed} USD`;
   }
