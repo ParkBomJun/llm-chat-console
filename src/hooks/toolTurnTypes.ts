@@ -26,6 +26,8 @@ export interface TurnRuntime extends TurnContext {
   promptText: string;
   /** 지금 채우고 있는(또는 마지막으로 채운) 응답 말풍선 */
   messageId: string;
+  /** 이 턴의 요청에 보내는 시스템 프롬프트(없으면 빈 문자열) */
+  system: string;
 }
 
 export interface TurnStart {

@@ -38,6 +38,13 @@ export interface ModelInfo {
   tierLabel: string;
   description: string;
   contextWindowTokens: number;
+  /**
+   * 제공자가 이 모델에 무료 등급을 두는지.
+   * true여도 pricing은 유료 단가이고 비용은 늘 그 단가로 계산한다. 넣은 키가
+   * 어느 등급인지는 응답으로 알 수 없으므로, 무료 등급 키로 쓰면 표시되는
+   * 비용이 실제 청구(0)보다 클 수 있다.
+   */
+  hasFreeTier: boolean;
 }
 
 /**

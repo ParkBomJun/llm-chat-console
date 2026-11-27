@@ -3,6 +3,7 @@ import type {
   Conversation,
   ToolApprovalCardData,
   ToolCallState,
+  ToolSkipReason,
 } from "@/types/console";
 import type { StreamTarget } from "./conversationUpdates";
 
@@ -114,34 +115,44 @@ export function applyToolResult(
   });
 }
 
+/** 메시지 하나에서 결과가 없는 호출을 "실행하지 않음"으로 닫는다. */
+export function closeUnresolvedCalls(
+  m: ChatMessage,
+  decidedAt: string,
+  skipReason: ToolSkipReason
+): ChatMessage {
+  if (!m.toolCalls?.some((c) => !c.result)) return m;
+  return {
+    ...m,
+    toolCalls: m.toolCalls.map((c) =>
+      c.result ? c : { ...c, status: "skipped" as const, skipReason, decidedAt }
+    ),
+    // 대기 중이던 카드는 실행되지 않았으므로 차단된 것으로 닫는다.
+    ...(m.toolApproval?.decision === "pending"
+      ? {
+          toolApproval: {
+            ...m.toolApproval,
+            decision: "rejected" as const,
+            decidedAt,
+          },
+        }
+      : {}),
+  };
+}
+
 /** 결과가 없는 호출을 "실행하지 않음"으로 닫는다(요청 한도, 중단). */
 export function skipUnresolvedToolCalls(
   conversations: Conversation[],
   target: StreamTarget,
-  decidedAt: string
+  decidedAt: string,
+  skipReason: ToolSkipReason
 ): Conversation[] {
-  return mapMessage(conversations, target, (m) => {
-    if (!m.toolCalls?.some((c) => !c.result)) return m;
-    return {
-      ...m,
-      toolCalls: m.toolCalls.map((c) =>
-        c.result ? c : { ...c, status: "skipped" as const, decidedAt }
-      ),
-      // 대기 중이던 카드는 실행되지 않았으므로 차단된 것으로 닫는다.
-      ...(m.toolApproval?.decision === "pending"
-        ? {
-            toolApproval: {
-              ...m.toolApproval,
-              decision: "rejected" as const,
-              decidedAt,
-            },
-          }
-        : {}),
-    };
-  });
+  return mapMessage(conversations, target, (m) =>
+    closeUnresolvedCalls(m, decidedAt, skipReason)
+  );
 }
 
-/** 진행 중이던 턴이 끊겼을 때, 그 턴의 응답들에 남은 미처리 호출을 닫는다. */
+/** 진행 중이던 턴이 끊겼을 때, 그 턴의 응답들에 남은 미처리 호출을 중단으로 닫는다. */
 export function skipToolCallsOfTurn(
   conversations: Conversation[],
   turnId: string,
@@ -154,7 +165,8 @@ export function skipToolCallsOfTurn(
         next = skipUnresolvedToolCalls(
           next,
           { conversationId: c.id, messageId: m.id },
-          decidedAt
+          decidedAt,
+          "aborted"
         );
       }
     }

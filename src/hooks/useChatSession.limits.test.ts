@@ -50,6 +50,13 @@ describe("도구 루프: 5회 한도", () => {
       "auto",
       "skipped",
     ]);
+    expect(responses.map((m) => m.toolCalls?.[0].skipReason)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "limit",
+    ]);
     expect(result.current.auditLogs.length).toBe(4);
     expect(result.current.telemetry.length).toBe(rowsBefore + 5);
   });

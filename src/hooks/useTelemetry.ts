@@ -21,9 +21,9 @@ export interface TelemetryRecord {
 }
 
 /** 요청별 측정 기록 */
-export function useTelemetry() {
+export function useTelemetry(startEmpty = false) {
   const [entries, setEntries] = useState<TelemetryEntry[]>(() =>
-    cloneInitialTelemetry()
+    startEmpty ? [] : cloneInitialTelemetry()
   );
 
   const record = useCallback((item: TelemetryRecord) => {
@@ -38,6 +38,7 @@ export function useTelemetry() {
         conversationId: item.conversationId,
         sequence: prev.length + 1,
         timestamp: item.timestamp,
+        recordedAt: new Date().toISOString(),
         modelId: item.modelId,
         inputTokens: totalInputTokens(item.usage),
         outputTokens: item.usage.outputTokens,
@@ -58,5 +59,11 @@ export function useTelemetry() {
     []
   );
 
-  return { entries, record, clear, restoreDefaults };
+  /** 저장된 기록으로 통째로 바꾼다. */
+  const replace = useCallback(
+    (next: TelemetryEntry[]) => setEntries(next),
+    []
+  );
+
+  return { entries, record, clear, restoreDefaults, replace };
 }

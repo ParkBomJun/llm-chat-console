@@ -136,7 +136,8 @@ export function useToolTurns(deps: ToolTurnDeps) {
                     rt.modelId,
                     formatNowTime(),
                     turnId,
-                    event.index
+                    event.index,
+                    rt.system
                   ),
                 ],
                 { summaryTag: "응답 생성 중" }
@@ -191,7 +192,7 @@ export function useToolTurns(deps: ToolTurnDeps) {
             case "end":
               if (event.reason === "limit") {
                 const now = formatNowTime();
-                conv.skipToolCalls(target, now);
+                conv.skipToolCalls(target, now, "limit");
                 conv.append(
                   conversationId,
                   [
@@ -230,6 +231,7 @@ export function useToolTurns(deps: ToolTurnDeps) {
         modelId: start.modelId,
         promptText: start.promptText,
         messageId: start.messageId,
+        system: start.request.system ?? "",
       });
       runTurn(start.turnId);
     },

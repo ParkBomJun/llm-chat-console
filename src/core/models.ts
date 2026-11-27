@@ -11,6 +11,7 @@ export const MOCK_MODELS: readonly ModelInfo[] = [
     tierLabel: "경량·즉각 응답",
     description: "짧은 질의응답과 빠른 구문 변환에 맞춘 저지연 가상 모델",
     contextWindowTokens: 32000,
+    hasFreeTier: false,
     pricing: {
       currency: "CU",
       inputPerMTok: 1200,
@@ -27,6 +28,7 @@ export const MOCK_MODELS: readonly ModelInfo[] = [
     description:
       "일상적인 설계 검토와 코드 설명을 안정적으로 처리하는 범용 가상 모델",
     contextWindowTokens: 64000,
+    hasFreeTier: false,
     pricing: {
       currency: "CU",
       inputPerMTok: 2800,
@@ -43,6 +45,7 @@ export const MOCK_MODELS: readonly ModelInfo[] = [
     description:
       "운영 도구 호출 검증과 다단계 디버깅에 특화된 제어형 가상 모델",
     contextWindowTokens: 128000,
+    hasFreeTier: false,
     pricing: {
       currency: "CU",
       inputPerMTok: 5500,
@@ -59,6 +62,7 @@ export const MOCK_MODELS: readonly ModelInfo[] = [
     description:
       "대규모 명세 비교와 경계 조건 감사에 사용하는 고정밀 가상 모델",
     contextWindowTokens: 256000,
+    hasFreeTier: false,
     pricing: {
       currency: "CU",
       inputPerMTok: 9000,
@@ -88,6 +92,7 @@ export const ANTHROPIC_MODELS: readonly ModelInfo[] = [
     tierLabel: "고난도 추론·에이전트",
     description: "복잡한 추론과 긴 작업에 쓰는 Anthropic의 Opus 계열 모델",
     contextWindowTokens: 1_000_000,
+    hasFreeTier: false,
     pricing: {
       currency: "USD",
       inputPerMTok: 4,
@@ -103,6 +108,7 @@ export const ANTHROPIC_MODELS: readonly ModelInfo[] = [
     tierLabel: "속도·성능 균형",
     description: "일상적인 코딩과 업무에 쓰는 Anthropic의 Sonnet 계열 모델",
     contextWindowTokens: 1_000_000,
+    hasFreeTier: false,
     pricing: {
       currency: "USD",
       inputPerMTok: 2,
@@ -118,6 +124,7 @@ export const ANTHROPIC_MODELS: readonly ModelInfo[] = [
     tierLabel: "빠른 응답·저비용",
     description: "가볍고 빠른 응답에 쓰는 Anthropic의 Haiku 계열 모델",
     contextWindowTokens: 1_000_000,
+    hasFreeTier: false,
     pricing: {
       currency: "USD",
       inputPerMTok: 0.1,
@@ -147,8 +154,9 @@ export const ANTHROPIC_MODELS: readonly ModelInfo[] = [
  *   캐시 쓰기 요금이 없다. 어댑터가 캐시 쓰기를 항상 0으로 주므로
  *   cacheWritePerMTok은 쓰이지 않으며, 입력 단가와 같게 적어 둔다.
  * - 세 모델 모두 프롬프트 길이에 따른 구간 단가가 없다.
- * - 반영하지 않은 것: 무료 등급(0원), Flex·배치 요금, 검색 연동 요금,
- *   명시적 캐시의 보관 요금.
+ * - 무료 등급: Gemini 4 Hydrogen과 Gemini 3.5 Flash-Lite에는 있고 Gemini 4 Neon
+ *   에는 없다(hasFreeTier). 무료 등급이 있어도 비용은 유료 단가로 계산한다.
+ * - 반영하지 않은 것: Flex·배치 요금, 검색 연동 요금, 명시적 캐시의 보관 요금.
  * - 일부러 넣지 않은 모델: Gemini 4 Carbon·Argon(2026-12-01에 단가가 바뀜),
  *   Gemini 3.8·3.6 Flash(2027-01-01에 단가가 바뀜). 날짜에 따라 바뀌는 단가는
  *   지금 계약으로 표현할 수 없다.
@@ -161,6 +169,7 @@ export const GEMINI_MODELS: readonly ModelInfo[] = [
     tierLabel: "고난도 추론",
     description: "복잡한 추론과 에이전트 작업에 쓰는 Gemini 4 계열 모델",
     contextWindowTokens: 1_048_576,
+    hasFreeTier: false,
     pricing: {
       currency: "USD",
       inputPerMTok: 3,
@@ -176,6 +185,7 @@ export const GEMINI_MODELS: readonly ModelInfo[] = [
     tierLabel: "속도·성능 균형",
     description: "일상적인 작업에 쓰는 빠른 Gemini 4 계열 모델",
     contextWindowTokens: 1_048_576,
+    hasFreeTier: true,
     pricing: {
       currency: "USD",
       inputPerMTok: 1.5,
@@ -191,6 +201,7 @@ export const GEMINI_MODELS: readonly ModelInfo[] = [
     tierLabel: "빠른 응답·저비용",
     description: "대량 처리에 쓰는 가장 저렴한 Gemini 3.5 계열 모델",
     contextWindowTokens: 1_048_576,
+    hasFreeTier: true,
     pricing: {
       currency: "USD",
       inputPerMTok: 0.3,

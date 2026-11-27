@@ -13,5 +13,8 @@ export function useAuditLog() {
 
   const clear = useCallback(() => setLogs([]), []);
 
-  return { logs, add, clear };
+  /** 저장된 기록으로 통째로 바꾼다. */
+  const replace = useCallback((next: AuditLogEntry[]) => setLogs(next), []);
+
+  return { logs, add, clear, replace };
 }
