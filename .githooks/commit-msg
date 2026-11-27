@@ -1,0 +1,18 @@
+#!/bin/sh
+# 커밋 메시지 검사. 본문과 같은 기준(API 키 형태, 개인 금지 목록)으로 본다.
+# 걸린 문자열은 출력하지 않고 몇 번째 줄인지만 보여 준다.
+
+. "$(dirname "$0")/scan.sh"
+
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+# 주석 줄(#)은 커밋에 들어가지 않으므로 비워서 줄 번호만 유지한다.
+sed 's/^#.*$//' "$1" > "$tmp/text"
+awk '{ print "커밋 메시지 " NR "번째 줄" }' "$tmp/text" > "$tmp/where"
+
+if ! scan_text "$tmp/text" "$tmp/where" "$tmp"; then
+  echo "거부: 커밋 메시지에 넣으면 안 되는 문자열이 있습니다. 고친 뒤 다시 커밋합니다." >&2
+  exit 1
+fi
+exit 0

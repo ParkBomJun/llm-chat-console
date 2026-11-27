@@ -1,0 +1,24 @@
+#!/bin/sh
+# npm run ship을 거치지 않은 push를 막는다.
+# ship은 lint, test, build가 모두 통과한 커밋의 해시를 .git/ship-ok에 적고
+# push한 뒤 지운다. 올리려는 커밋이 그 해시와 다르면 거부한다.
+
+marker=$(git rev-parse --git-path ship-ok)
+expected=""
+[ -f "$marker" ] && expected=$(tr -d ' \r\n' < "$marker")
+
+pushing=0
+allowed=1
+while read -r local_ref local_sha remote_ref remote_sha; do
+  pushing=1
+  if [ -z "$expected" ] || [ "$local_sha" != "$expected" ]; then
+    allowed=0
+  fi
+done
+
+if [ "$pushing" -eq 1 ] && [ "$allowed" -ne 1 ]; then
+  echo "거부: 이 저장소는 git push를 직접 쓰지 않습니다." >&2
+  echo "  npm run ship 을 실행하세요. lint, test, build가 모두 통과하면 알아서 올립니다." >&2
+  exit 1
+fi
+exit 0

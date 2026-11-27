@@ -1,0 +1,2 @@
+# 차단 장치는 sh로 돈다. Windows에서 받아도 줄 끝이 LF여야 실행된다.
+.githooks/* text eol=lf
