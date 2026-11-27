@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   createAnthropicAdapter,
+  createGeminiAdapter,
   createMockAdapter,
   getAvailableModels,
   getModelById,
@@ -48,8 +49,12 @@ export function useProviderAccess() {
       const { provider } = getModelById(modelId);
       if (provider === "mock") return (mock) => createMockAdapter(mock);
       const apiKey = keys[provider];
-      if (provider === "anthropic" && apiKey) {
+      if (!apiKey) return null;
+      if (provider === "anthropic") {
         return () => createAnthropicAdapter({ apiKey });
+      }
+      if (provider === "gemini") {
+        return () => createGeminiAdapter({ apiKey });
       }
       return null;
     },

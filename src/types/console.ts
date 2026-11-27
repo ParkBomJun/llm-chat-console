@@ -1,4 +1,8 @@
-import type { MockScenario, ProviderErrorCode } from "@/core";
+import type {
+  AssistantMessage,
+  MockScenario,
+  ProviderErrorCode,
+} from "@/core";
 
 /** 화면 상태에서 쓰는 모델 식별자. 값은 core의 ModelInfo.id다. */
 export type ModelId = string;
@@ -70,6 +74,12 @@ export interface ChatMessage {
   toolApproval?: ToolApprovalCardData;
   /** 이 응답이 요청한 모든 도구 호출. 승인이 필요 없는 호출도 들어 있다. */
   toolCalls?: ToolCallState[];
+  /**
+   * 어댑터가 준 이 응답의 원본 메시지. 조각 순서와 제공자의 불투명한 값(생각
+   * 블록 등)이 그대로 들어 있다. 화면은 읽지 않고, 모델에게 보낼 대화 기록을
+   * 만들 때만 쓴다. 응답이 끝까지 오지 않았으면 없다.
+   */
+  providerMessage?: AssistantMessage;
   /** 같은 사용자 메시지에서 나온 응답들을 묶는 값 */
   turnId?: string;
   /** 그 사용자 메시지에서 몇 번째 요청의 응답인지(1부터) */

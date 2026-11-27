@@ -118,6 +118,52 @@ Claude가 맡지 않는 파일(`src/components/**` 중 `ChatConsole.tsx` 제외,
   (`1.2/3.6 CU/1k`). USD 모델은 `USD/MTok`라 한 목록에 단위가 둘이다.
   CU도 `1200/3600 CU/MTok`처럼 100만 토큰당으로 통일한다.
 
+## 8. Gemini 키 입력과 모델 묶음 (`SettingsPanel.tsx`, `ChatComposer.tsx`)
+
+제공자 `gemini`(이름 "Google Gemini")와 모델 3종이 생겼다
+(`gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`).
+
+- **키 입력**: `setProviderKey("gemini", key)`. 지금 설정 패널은
+  `KEYED_PROVIDERS`에 Anthropic만 적혀 있어 Gemini 키를 넣을 곳이 없다.
+  2절의 `PROVIDERS.filter((p) => p.needsKey)`로 바꾸면 자동으로 생긴다.
+  키 안내 문구와 발급 주소는 제공자마다 다르다(Gemini는 Google AI Studio).
+- **모델 묶음**: 모델 선택 목록이 `MOCK_MODELS`와 `ANTHROPIC_MODELS`를 직접
+  이어 붙이고 있어 Gemini 모델이 키가 없을 때 보이지 않고, 묶음 제목도
+  `PROVIDER_TITLES`에 없어 `gemini`로 나온다. `ALL_MODELS`와
+  `getProviderInfo(id).name`으로 바꾸면 해결된다.
+- **하단 안내 문구**가 "현재 gemini 제공자 API로"처럼 id를 그대로 쓴다.
+  `getProviderInfo(id).name`을 쓰면 "Google Gemini"로 나온다.
+- Gemini 4 Hydrogen과 3.5 Flash-Lite는 무료 등급이 있다. 측정 패널의 비용은
+  유료 등급 표준 요금으로 계산한 값이라는 안내가 있으면 좋다.
+
+## 9. 측정 패널의 "입력" 열이 캐시 열과 겹쳐 읽힌다 (`TelemetryTable.tsx`)
+
+`TelemetryEntry.inputTokens`는 캐시를 포함한 **전체 입력**이다
+(새 입력 + 캐시 읽기 + 캐시 쓰기). 그런데 열 이름이 "입력"이고 바로 옆에
+"캐시 읽기", "캐시 쓰기" 열이 있어, 세 열을 더해야 전체인 것처럼 읽힌다.
+실제로는 캐시분이 "입력"에 이미 들어 있다. 둘 중 하나로 고친다.
+
+- 열 이름을 "전체 입력"으로 바꾸거나,
+- 값을 새 입력만 보여 준다:
+  `inputTokens - cacheReadTokens - cacheWriteTokens`. 이쪽이 계약의
+  `TokenUsage`(겹치지 않는 네 항목)와 같은 뜻이라 권한다.
+
+합계 줄도 같은 기준으로 맞춘다. 필요하면 `TelemetryEntry`에 새 입력만 담은
+필드를 따로 추가해 주겠다.
+
+## 10. 가짜 기록이 든 대화를 실제 모델로 보낼 때의 안내
+
+초기 예시 대화처럼 mock 응답이 든 대화에서 실제 제공자 모델을 고르면, 그
+가짜 기록이 대화 기록으로 실제 모델에게 전송된다(비용도 든다).
+
+- `useChatSession()`이 `sendsFakeHistory: boolean`을 돌려준다. 지금 대화에
+  mock 응답이 있고 고른 모델이 실제 제공자일 때 true다.
+- true일 때 입력창 근처에 "이 대화에는 가짜 기록이 들어 있다. 보내면 그
+  기록이 실제 모델에게 전송된다"는 안내를 보여 준다. 새 대화로 시작하도록
+  권하는 버튼이 있으면 좋다.
+- `ChatConsole.tsx`에서 이 값을 props로 내려 주는 일은 Claude가 한다. 받을
+  컴포넌트와 prop 이름이 정해지면 알려 주면 된다.
+
 ## 처리한 것 (`docs/core-requests.md`)
 
 | 요청 | 처리 |

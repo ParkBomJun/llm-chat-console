@@ -3,6 +3,7 @@ export { messageText } from "./messages";
 export {
   ALL_MODELS,
   ANTHROPIC_MODELS,
+  GEMINI_MODELS,
   getAvailableModels,
   getModelById,
   getProviderInfo,
@@ -35,5 +36,7 @@ export type {
 } from "./toolTurn";
 export { createAnthropicAdapter } from "./providers/anthropic";
 export type { AnthropicAdapterOptions } from "./providers/anthropic";
+export { createGeminiAdapter } from "./providers/gemini";
+export type { GeminiAdapterOptions } from "./providers/gemini";
 export { createMockAdapter } from "./providers/mock";
 export type { MockAdapterOptions, MockScenario } from "./providers/mock";

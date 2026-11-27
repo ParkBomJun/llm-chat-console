@@ -58,7 +58,11 @@ export function applyProviderEvent(
       return updateMessage(
         conversations,
         target,
-        (m) => ({ ...m, isStreaming: false }),
+        (m) => ({
+          ...m,
+          isStreaming: false,
+          ...(event.message ? { providerMessage: event.message } : {}),
+        }),
         () => ({
           summaryTag:
             event.stopReason === "tool_use" ? "도구 실행 중" : "응답 완료",

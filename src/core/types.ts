@@ -6,7 +6,7 @@
  * 변경 규칙은 docs/ARCHITECTURE.md를 따른다.
  */
 
-/** 제공자 식별자. 지금은 "mock"과 "anthropic"이 있다. */
+/** 제공자 식별자. 지금은 "mock", "anthropic", "gemini"가 있다. */
 export type ProviderId = string;
 
 /** 100만 토큰당 단가 */

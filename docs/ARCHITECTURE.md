@@ -1,7 +1,7 @@
 # 구조와 규칙
 
 다중 LLM 채팅 콘솔이다. 키가 없으면 가짜 제공자(mock)로 돌고, 키가 있으면
-Anthropic 모델을 브라우저에서 직접 호출한다. 화면은 제공자가 누구인지 모르고
+Anthropic과 Gemini 모델을 브라우저에서 직접 호출한다. 화면은 제공자가 누구인지 모르고
 **어댑터 계약**만 본다.
 
 ## 폴더와 담당
@@ -106,7 +106,9 @@ interface ProviderAdapter {
   `inputTokens + cacheReadTokens + cacheWriteTokens`다. 제공자가 다르게 집계하면
   어댑터가 맞춘다.
 - 단가는 100만 토큰당 값이다(`ModelPricing`). 프롬프트가 긴 요청에 다른 단가가
-  붙는 모델은 `longPrompt`에 적는다. `computeCost`는 반올림하지 않은 값을
+  붙는 모델은 `longPrompt`에 적는다. 날짜에 따라 바뀌는 단가는 표현하지
+  못한다. 그런 모델(Gemini 4 Carbon·Argon, Gemini 3.8·3.6 Flash)은 등록하지
+  않았다. `computeCost`는 반올림하지 않은 값을
   돌려주고, 표시 자릿수는 화면이 정한다.
 - 어댑터는 도구를 실행하지 않는다. `tool_call`로 요청만 내보내고, 승인과 실행은
   어댑터 밖에서 한다. `requiresApproval`이 true인 도구는 승인 없이 실행하지 않는다.
@@ -123,6 +125,7 @@ interface ProviderAdapter {
 | `toolTurn.ts` | 도구 루프 (`createToolTurn`) |
 | `providers/mock.ts`, `providers/mock-script.ts` | 키 없이 도는 가짜 제공자와 그 대본 |
 | `providers/anthropic*.ts` | Anthropic 어댑터 (요청 변환, 스트림 처리, 오류 변환) |
+| `providers/gemini*.ts` | Gemini 어댑터 (요청 변환, 스텝 조립과 사용량 변환, 스트림 처리, 오류 변환) |
 | `index.ts` | 화면 쪽에 내보내는 공개 창구 |
 
 mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로 흘려보낸다.
@@ -219,8 +222,9 @@ mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로
   앞의 내용(`system`, `tools`, 앞선 메시지)이 만들 때와 같은지 검사하고,
   다르면 400을 낼 수 있다. 그래서 도구 루프는 덧붙이기만 한다. 지난 턴의 생각
   블록은 다음 사용자 메시지부터는 보내지 않는다(전부 생략하는 것은 허용된다).
-  지난 턴의 도구 호출과 결과는 짝지어 계속 보낸다. 이렇게 하면 턴 사이에
-  시스템 프롬프트를 바꿔도 검사에 걸리지 않는다.
+  어댑터가 요청을 만들 때 현재 턴의 블록만 남긴다. 지난 턴의 도구 호출과
+  결과는 짝지어 계속 보낸다. 이렇게 하면 턴 사이에 시스템 프롬프트를 바꾸거나
+  다른 제공자의 모델로 바꿔 보내도 검사에 걸리지 않는다.
 
 아직 하지 않는 것: 거절 시 다른 모델로 넘기는 서버 측 대체(`fallbacks`),
 1시간 캐시, 대화 기록 캐시 지점, 생각 내용 표시.
@@ -242,6 +246,103 @@ mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로
 
 SDK 1.x는 API 키를 `Authorization: Bearer` 헤더로 보낸다(설치된 1.14.0에서
 확인). 인증 헤더는 SDK에 맡기고 직접 만들지 않는다.
+
+## Gemini 어댑터
+
+`createGeminiAdapter({ apiKey })`로 만든다. 공식 SDK(`@google/genai`)로
+Interactions API(`POST /interactions`)를 스트리밍 호출하며, 서버 없이
+브라우저에서 직접 보낸다. 공식 문서는 Interactions API를 기본으로,
+`generateContent`를 기존 연동용(legacy)으로 안내한다.
+
+- **호출과 인증**: 키는 `x-goog-api-key` 헤더로 실린다(주소에 넣지 않는다).
+  SDK의 브라우저용 빌드를 그대로 쓰며 별도의 허용 헤더는 없다. 공식 문서는
+  운영 환경에서 키를 클라이언트에 두지 말고 백엔드를 거치라고 한다. 여기서는
+  사용자가 자기 키를 직접 넣는 용도로만 쓴다.
+- **상태 없는 방식**: `store: false`로 서버에 대화를 남기지 않고 기록 전체를
+  `input`에 스텝 배열로 매번 보낸다. 제공자를 섞어 쓰려면 기록을 이쪽에서
+  들고 있어야 하기 때문이다. 스텝은 `user_input`, `model_output`, `thought`,
+  `function_call`, `function_result`다.
+- **스트리밍**: `interaction.created` → 스텝마다 `step.start`, `step.delta`,
+  `step.stop` → `interaction.completed`(사용량과 상태) 순서다. 글자는
+  `text` 델타로 오고, 첫 글자가 `step.start`의 `content`에 실려 오기도 한다.
+  함수 호출은 `step.start`에 이름과 id가, `arguments_delta`에 인자 JSON
+  조각이 온다. 조각을 모아 스텝이 닫힐 때 `tool_call` 하나로 내보낸다.
+- **함께 돌려보내야 하는 값**: 상태 없는 방식에서는 모델이 만든 `thought`
+  스텝을 **지난 턴 것까지 모두, 받은 그대로** 다시 보내야 한다. 서명
+  (`signature`)이 그 안에 있다. 서명은 `thought` 스텝(과 서버 쪽 도구
+  스텝)에만 있고, 글자나 함수 호출 스텝에는 없다. 어댑터는 `thought` 스텝을
+  조립해 `opaque` 조각으로 `done.message`에 싣고, 요청을 만들 때 원래 자리에
+  그대로 넣는다.
+- **사용량 변환**: 아래 규칙으로 겹치지 않는 네 항목에 맞춘다.
+
+  | 계약 | API 값 | 이유 |
+  | --- | --- | --- |
+  | `inputTokens` | `total_input_tokens − total_cached_tokens` | `total_input_tokens`는 캐시된 부분을 포함한 프롬프트 전체다 |
+  | `cacheReadTokens` | `total_cached_tokens` | 캐시에 적중한 프롬프트 토큰 |
+  | `cacheWriteTokens` | 항상 0 | 자동(implicit) 캐시라 쓰기 요금이 없다 |
+  | `outputTokens` | `total_output_tokens + total_thought_tokens` | 생각 토큰은 출력에 들어 있지 않고 출력 단가로 과금된다 |
+
+  `total_tool_use_tokens`는 서버 쪽 도구용이라 세지 않는다(이 콘솔은 쓰지
+  않는다).
+- **캐시**: 지정할 것이 없다. 앞부분이 같은 요청을 Gemini가 알아서 캐시한다
+  (모델에 따라 최소 2,048~4,096토큰). 적중은 보장되지 않으며, 적중하면
+  `total_cached_tokens`에 나타난다. 명시적 캐시는 쓰지 않는다.
+- **출력 상한**: `generation_config.max_output_tokens`로 보낸다. 생각 토큰도
+  이 상한에 포함된다.
+- **종료 사유**: 상태 `completed` → `end_turn`, `requires_action` →
+  `tool_use`, `incomplete`·`requires_continuation` → `max_tokens`, 그 밖은
+  `other`. `failed`와 `cancelled`는 오류로 끝낸다.
+- **오류**: 본문의 `error.code`(snake_case)로 분류하고, 없으면 상태 코드로
+  분류한다. 스트림 도중 오류는 예외가 아니라 `error` 이벤트로 온다. SDK의
+  자동 재시도와 자동 이어받기는 끈다(요청 한 건이 측정 한 행이 되도록).
+
+| 오류 코드 (상태 코드) | `code` | 다시 시도 |
+| --- | --- | --- |
+| `authentication` (401), `permission_denied` (403) | `auth` | 아니오 |
+| `rate_limit_exceeded`, `quota_exceeded`, `too_many_requests` (429) | `rate_limit` | 예 |
+| `service_unavailable` (503) | `overloaded` | 예 |
+| `invalid_request`, `failed_precondition`, `parameter_unknown`, `not_found`, `model_not_found` (400, 404), `out_of_range` (416) | `invalid_request` | 아니오 |
+| 연결 실패, 응답 도중 끊김, `interaction.completed` 없이 닫힘 | `network` | 예 |
+| 그 밖 (`payment_required` 402, `api_error` 500, `deadline_exceeded` 504 등) | `unknown` | 500 이상만 예 |
+
+확인한 공식 문서 (2026-11-27)
+
+| 내용 | 주소 |
+| --- | --- |
+| 호출 방식, 상태 없는 대화, 시스템 지침 | https://ai.google.dev/gemini-api/docs/text-generation |
+| 인증 헤더와 키 보안 지침 | https://ai.google.dev/gemini-api/docs/api-key |
+| 스트리밍 이벤트 형식 | https://ai.google.dev/gemini-api/docs/streaming |
+| 함수 호출 형식, 상태 없는 함수 호출 | https://ai.google.dev/gemini-api/docs/function-calling |
+| 생각 스텝, 서명 회신 규칙, 생각 토큰 과금, 출력 상한 | https://ai.google.dev/gemini-api/docs/thinking |
+| 사용량 필드, 상태 값, 요청 본문 | https://ai.google.dev/api/interactions-api |
+| 자동 캐시와 사용량 표시 | https://ai.google.dev/gemini-api/docs/caching |
+| 오류 코드와 전달 방식 | https://ai.google.dev/gemini-api/docs/api-errors |
+| 모델 ID | https://ai.google.dev/gemini-api/docs/models |
+| 단가 | https://ai.google.dev/gemini-api/docs/pricing |
+
+문서의 REST 예시는 `v1beta` 주소에 `Api-Revision` 헤더를 붙이지만, 설치된
+SDK(3.6.1)는 `v1/interactions`로 보낸다. 주소와 헤더는 SDK에 맡긴다.
+
+## 제공자를 섞은 대화
+
+한 대화 안에서 모델을 바꿔 가며 보낼 수 있다. 화면 상태의 응답마다 어댑터가
+준 원본 메시지(`providerMessage`)를 들고 있고, 요청할 때 기록 전체를 지금
+고른 제공자의 어댑터에 넘긴다. 어느 조각을 어떻게 보낼지는 어댑터가 정한다.
+
+| 조각 | Anthropic으로 보낼 때 | Gemini로 보낼 때 |
+| --- | --- | --- |
+| 글자 | `text` 블록 | `model_output` / `user_input` 스텝 |
+| 도구 호출 | `tool_use` (id 그대로) | `function_call` (id 그대로) |
+| 도구 결과 | `tool_result` (`tool_use_id`, `is_error`) | `function_result` (`call_id`, `name`, `is_error`) |
+| 자기 제공자의 불투명한 값 | 현재 턴의 것만 | 지난 턴 것까지 모두 |
+| 다른 제공자의 불투명한 값 | 건너뜀 | 건너뜀 |
+
+- 도구 호출과 결과는 제공자가 바뀌어도 같은 id로 짝을 유지한다.
+- 두 제공자의 규칙이 다르다. Gemini는 자기 `thought` 스텝을 항상 모두
+  돌려받아야 하고, Anthropic은 지난 턴의 생각 블록을 생략할 수 있되 보내면
+  그 앞의 내용이 바뀌지 않았어야 한다. 제공자를 섞으면 앞의 내용이 달라지므로
+  Anthropic에는 현재 턴의 블록만 보낸다.
+- 불투명한 값만 있던 메시지는 다른 제공자에게 보낼 때 통째로 빠진다.
 
 ## 화면 쪽 흐름
 
@@ -268,10 +369,13 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
 - 한도에 닿으면 마지막 응답의 호출을 `skipped`로 닫고, 이유를 적은 화면 전용
   안내 메시지(`loopStop`)를 대화 끝에 붙인다.
 - 모델에게 보낼 대화 기록은 `providerHistory.ts`가 화면 상태에서 만든다.
-  결과가 모두 있는 도구 호출만 호출과 결과를 짝지어 넣는다.
+  응답마다 들고 있는 원본 메시지(`providerMessage`)를 쓰고, 결과가 모두 있는
+  도구 호출만 호출과 결과를 짝지어 넣는다.
+- mock 응답이 든 대화를 실제 모델로 보내게 되면 `sendsFakeHistory`가 true가
+  된다.
 - `useProviderAccess`가 키를 React 상태로만 들고 있는다. `localStorage` 같은
   저장소에 쓰지 않으며 새로 고치면 사라진다. 모델의 제공자가 `mock`이면 mock
-  어댑터를, `anthropic`이고 키가 있으면 Anthropic 어댑터를 만든다.
+  어댑터를, `anthropic`이나 `gemini`이고 그 키가 있으면 해당 어댑터를 만든다.
 - 스트리밍 도중 멈추거나 대화를 전환하면 스트림을 끊고, 채우던 말풍선과 그
   턴에 남은 도구 호출을 닫는다.
 - 컴포넌트는 상태를 그리고 동작만 호출한다. 타이머나 제공자 세부 사항을 직접
@@ -293,4 +397,5 @@ npm run lint
 npm test                  # vitest (core, hooks, components). 실제 API를 호출하지 않는다
 npm run build
 npm run smoke:anthropic   # 수동 점검. ANTHROPIC_API_KEY로 실제 API를 호출한다
+npm run smoke:gemini      # 수동 점검. GEMINI_API_KEY로 실제 API를 호출한다
 ```

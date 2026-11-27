@@ -52,6 +52,16 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
     onProviderEvent,
   });
 
+  // 가짜(mock) 응답이 든 대화를 실제 제공자에게 보내게 되는지
+  const sendsFakeHistory =
+    getModelById(selectedModelId).provider !== "mock" &&
+    (conv.activeConversation?.messages ?? []).some(
+      (m) =>
+        m.role === "assistant" &&
+        !m.localOnly &&
+        getModelById(m.modelId ?? "").provider === "mock"
+    );
+
   /** 진행 중인 스트림을 끊고, 채우던 말풍선과 남은 도구 호출을 닫는다. */
   const cancelActiveStream = useCallback(() => {
     if (!stream.isStreaming) return;
@@ -206,6 +216,7 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
     activeConversationId: conv.activeConversationId,
     activeConversation: conv.activeConversation,
     selectedModelId,
+    sendsFakeHistory,
     availableModels: access.availableModels,
     providersWithKey: access.providersWithKey,
     setProviderKey: access.setProviderKey,

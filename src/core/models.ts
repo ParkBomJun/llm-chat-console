@@ -135,10 +135,77 @@ export const ANTHROPIC_MODELS: readonly ModelInfo[] = [
   },
 ];
 
+/**
+ * Gemini 모델. 단가는 USD, 100만 토큰당 값이며 유료 등급의 표준(Standard) 요금이다.
+ *
+ * 확인한 날짜: 2026-11-27
+ * - 모델 ID와 컨텍스트: https://ai.google.dev/gemini-api/docs/models
+ * - 단가: https://ai.google.dev/gemini-api/docs/pricing
+ *
+ * - outputPerMTok은 생각 토큰을 포함한 출력 단가다. 어댑터가 생각 토큰을 출력에 더해 준다.
+ * - cacheReadPerMTok은 "Context caching price"다. 이 모델들은 자동 캐시만 되고
+ *   캐시 쓰기 요금이 없다. 어댑터가 캐시 쓰기를 항상 0으로 주므로
+ *   cacheWritePerMTok은 쓰이지 않으며, 입력 단가와 같게 적어 둔다.
+ * - 세 모델 모두 프롬프트 길이에 따른 구간 단가가 없다.
+ * - 반영하지 않은 것: 무료 등급(0원), Flex·배치 요금, 검색 연동 요금,
+ *   명시적 캐시의 보관 요금.
+ * - 일부러 넣지 않은 모델: Gemini 4 Carbon·Argon(2026-12-01에 단가가 바뀜),
+ *   Gemini 3.8·3.6 Flash(2027-01-01에 단가가 바뀜). 날짜에 따라 바뀌는 단가는
+ *   지금 계약으로 표현할 수 없다.
+ */
+export const GEMINI_MODELS: readonly ModelInfo[] = [
+  {
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon",
+    provider: "gemini",
+    tierLabel: "고난도 추론",
+    description: "복잡한 추론과 에이전트 작업에 쓰는 Gemini 4 계열 모델",
+    contextWindowTokens: 1_048_576,
+    pricing: {
+      currency: "USD",
+      inputPerMTok: 3,
+      outputPerMTok: 15,
+      cacheReadPerMTok: 0.15,
+      cacheWritePerMTok: 3,
+    },
+  },
+  {
+    id: "gemini-4-hydrogen",
+    name: "Gemini 4 Hydrogen",
+    provider: "gemini",
+    tierLabel: "속도·성능 균형",
+    description: "일상적인 작업에 쓰는 빠른 Gemini 4 계열 모델",
+    contextWindowTokens: 1_048_576,
+    pricing: {
+      currency: "USD",
+      inputPerMTok: 1.5,
+      outputPerMTok: 7.5,
+      cacheReadPerMTok: 0.075,
+      cacheWritePerMTok: 1.5,
+    },
+  },
+  {
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash-Lite",
+    provider: "gemini",
+    tierLabel: "빠른 응답·저비용",
+    description: "대량 처리에 쓰는 가장 저렴한 Gemini 3.5 계열 모델",
+    contextWindowTokens: 1_048_576,
+    pricing: {
+      currency: "USD",
+      inputPerMTok: 0.3,
+      outputPerMTok: 2.5,
+      cacheReadPerMTok: 0.03,
+      cacheWritePerMTok: 0.3,
+    },
+  },
+];
+
 /** 등록된 모든 모델. 키가 없어 지금 쓸 수 없는 모델도 들어 있다. */
 export const ALL_MODELS: readonly ModelInfo[] = [
   ...MOCK_MODELS,
   ...ANTHROPIC_MODELS,
+  ...GEMINI_MODELS,
 ];
 
 export interface ProviderInfo {
@@ -153,6 +220,7 @@ export interface ProviderInfo {
 export const PROVIDERS: readonly ProviderInfo[] = [
   { id: "mock", name: "가상 제공자 (mock)", needsKey: false },
   { id: "anthropic", name: "Anthropic", needsKey: true },
+  { id: "gemini", name: "Google Gemini", needsKey: true },
 ];
 
 /** 모르는 id면 id를 이름으로 쓰고 키가 필요하다고 본다. */
