@@ -34,12 +34,14 @@ export interface ToolCallState {
    * 실행하지 않은 사유. status가 "skipped"일 때 항상 있고, 그 밖에는 없다.
    * - limit: 메시지 하나당 요청 한도에 닿아 루프가 멈췄다.
    * - aborted: 사용자가 중단했거나 대화를 바꿔 진행 중이던 턴이 버려졌다.
+   * - expired: 저장된 대화를 불러왔을 때 이어 갈 수 없는 상태였다(응답을
+   *   받던 중에 새로 고쳤거나, 자동 실행 결과가 기록되기 전에 닫혔다).
    */
   skipReason?: ToolSkipReason;
   decidedAt?: string;
 }
 
-export type ToolSkipReason = "limit" | "aborted";
+export type ToolSkipReason = "limit" | "aborted" | "expired";
 
 /** 승인 카드 하나. 메시지에서 지금 승인을 기다리는(또는 마지막으로 결정한) 호출이다. */
 export interface ToolApprovalCardData {
@@ -92,6 +94,14 @@ export interface ChatMessage {
   turnId?: string;
   /** 그 사용자 메시지에서 몇 번째 요청의 응답인지(1부터) */
   requestIndex?: number;
+  /**
+   * 이 응답을 받은 요청의 시스템 프롬프트(없었으면 빈 문자열). 승인 대기
+   * 중이던 턴을 새로 고친 뒤에 이어 갈 때, 그 사이 시스템 프롬프트가 바뀌었어도
+   * 처음 값으로 보내기 위해 둔다. 훅이 만든 응답에만 있다.
+   */
+  requestSystem?: string;
+  /** 저장된 대화를 불러올 때, 받던 중이던 응답이라 중단으로 마무리했으면 "reload" */
+  interruptedBy?: "reload";
   /** 도구 요청 반복이 한도에 닿아 멈췄음을 알리는 안내 메시지에만 있다. */
   loopStop?: { reason: "limit"; requestCount: number; maxRequests: number };
   /** true면 화면에만 보이고 모델에게 보내는 대화 기록에는 넣지 않는다. */
@@ -118,7 +128,10 @@ export interface TelemetryEntry {
   id: string;
   conversationId: string;
   sequence: number;
+  /** 화면 표시용 시각(HH:MM:SS) */
   timestamp: string;
+  /** 기록한 시각(ISO 8601, UTC). 초기 예시 데이터에는 없다. */
+  recordedAt?: string;
   modelId: ModelId;
   /** 전체 입력 토큰 (새 입력 + 캐시 읽기 + 캐시 쓰기) */
   inputTokens: number;

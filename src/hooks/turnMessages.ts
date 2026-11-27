@@ -8,7 +8,8 @@ export function pendingAssistantMessage(
   modelId: ModelId,
   timestamp: string,
   turnId: string,
-  requestIndex: number
+  requestIndex: number,
+  requestSystem: string
 ): ChatMessage {
   return {
     id,
@@ -20,6 +21,7 @@ export function pendingAssistantMessage(
     isStreaming: false,
     turnId,
     requestIndex,
+    requestSystem,
   };
 }
 

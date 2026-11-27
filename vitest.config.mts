@@ -13,6 +13,7 @@ export default defineConfig({
     include: [
       "src/core/**/*.test.ts",
       "src/hooks/**/*.test.ts",
+      "src/storage/**/*.test.ts",
       "src/components/**/*.test.tsx",
     ],
   },

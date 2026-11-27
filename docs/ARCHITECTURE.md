@@ -11,6 +11,7 @@ Anthropic과 Gemini 모델을 브라우저에서 직접 호출한다. 화면은 
 | `src/core/**` | 계약, 모델 정보, 비용 계산, 도구 정의, 제공자 어댑터. React와 무관 | Claude |
 | `src/core/types.ts` | 어댑터 계약 | Claude만 수정 |
 | `src/hooks/**` | core의 이벤트를 React 상태로 옮기는 접합부 | Claude |
+| `src/storage/**` | 대화와 측정 기록의 저장 계층. React와 무관 | Claude |
 | `src/types/**` | 화면 상태 타입 | Claude |
 | `src/mock/**` | 초기 화면용 가짜 대화와 측정 데이터 | Claude |
 | `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | Claude |
@@ -358,7 +359,9 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
      │                         ├─ useProviderAccess  키, 시스템 프롬프트, 어댑터 선택
      │                         ├─ useProviderStream  이벤트 스트림 실행, 중단
      │                         ├─ useToolTurns       도구 루프를 상태에 반영
-     │                         └─ useToolApproval    승인·거절 처리
+     │                         ├─ useToolApproval    승인·거절 처리
+     │                         └─ useSessionStorage  저장소에서 불러오기, 자동 저장
+     │                              └─ useSessionPersistence ── src/storage
      └─ onProviderEvent로 어댑터 이벤트를 구독 (스크롤 따라가기)
 ```
 
@@ -378,13 +381,124 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
   도구 호출만 호출과 결과를 짝지어 넣는다.
 - mock 응답이 든 대화를 실제 모델로 보내게 되면 `sendsFakeHistory`가 true가
   된다.
-- `useProviderAccess`가 키를 React 상태로만 들고 있는다. `localStorage` 같은
-  저장소에 쓰지 않으며 새로 고치면 사라진다. 모델의 제공자가 `mock`이면 mock
+- `useProviderAccess`가 키를 React 상태로만 들고 있는다. 어떤 저장소에도
+  쓰지 않으며 새로 고치면 사라진다. 저장 계층이 받는 스냅숏에는 키가 들어갈
+  자리가 없다. 모델의 제공자가 `mock`이면 mock
   어댑터를, `anthropic`이나 `gemini`이고 그 키가 있으면 해당 어댑터를 만든다.
 - 스트리밍 도중 멈추거나 대화를 전환하면 스트림을 끊고, 채우던 말풍선과 그
   턴에 남은 도구 호출을 닫는다.
 - 컴포넌트는 상태를 그리고 동작만 호출한다. 타이머나 제공자 세부 사항을 직접
   다루지 않는다.
+
+## 저장
+
+대화, 측정 행, 감사 로그, 시스템 프롬프트를 브라우저에 저장해 새로 고쳐도
+남게 한다. 서버나 외부 저장소는 쓰지 않는다. **API 키는 저장하지 않는다.**
+
+### 저장소 선택: IndexedDB
+
+| | localStorage | IndexedDB |
+| --- | --- | --- |
+| 한도 | 출처당 약 5MB(브라우저마다 다름) | 디스크 여유 공간의 일정 비율(보통 수백 MB 이상) |
+| 쓰기 | 동기. 쓰는 동안 화면이 멈춘다 | 비동기 |
+| 값 | 문자열만. 매번 전체를 `JSON.stringify` | 구조화 복제. 객체를 그대로 넣는다 |
+| 부분 갱신 | 키 단위 | 키 단위, 여러 키를 한 트랜잭션으로 |
+
+IndexedDB를 골랐다. 이유는 대화의 크기다.
+
+- 컨텍스트가 100만 토큰인 모델을 쓰므로 대화 하나가 수 MB가 될 수 있다.
+  응답마다 원본 메시지(`providerMessage`)를 함께 두고, 그 안에 생각 블록의
+  서명 같은 긴 불투명한 값이 들어 있다. localStorage의 5MB는 대화 몇 개로 찬다.
+- 스트리밍 중에는 상태가 계속 바뀐다. localStorage는 그때마다 전체를 문자열로
+  만들어 동기로 써야 해서 입력과 스크롤이 끊긴다.
+- 대화를 한 건씩 따로 넣으면 바뀐 대화만 다시 쓸 수 있고, 목록(meta)과 대화를
+  한 트랜잭션으로 묶어 중간 상태가 남지 않는다.
+
+저장 계층은 `KeyValueStore`(`readAll`, `write`) 인터페이스에만 기댄다.
+브라우저에서는 `createIndexedDbStore()`를, 테스트에서는 `createMemoryStore()`를
+쓴다. 메모리 구현도 IndexedDB처럼 넣고 꺼낼 때 구조화 복제를 거친다.
+
+### 저장 형식 (버전 1)
+
+데이터베이스 `llm-chat-console`, 객체 저장소 `session`에 키-값으로 넣는다.
+
+| 키 | 값 |
+| --- | --- |
+| `meta` | `version`(지금 1), `savedAt`, `conversationIds`(목록 순서), `activeConversationId`, `selectedModelId`, `system`(시스템 프롬프트) |
+| `conversation:<id>` | 대화 하나(`Conversation`). 메시지, 도구 호출과 결과, 원본 메시지, 대화별 선택 모델 |
+| `telemetry` | 측정 행 배열 |
+| `audit` | 감사 로그 배열 |
+| `settings` | `version`, `persistenceEnabled`(저장을 켰는지) |
+
+- 값의 모양이 바뀌면 `STORAGE_VERSION`을 올린다. 도구 정의(`TOOLS`)의 이름이나
+  설명을 바꿀 때도 올린다. 저장된 승인 대기 턴을 이어 보낼 때 그 값이 달라져
+  있으면 Anthropic의 앞부분 검사에 걸리기 때문이다.
+- 불러올 때 `meta.version`이 다르면 읽지 않는다(`version_mismatch`). 모양이
+  하나라도 맞지 않으면 전체를 읽지 않는다(`corrupt`). 두 경우 모두 던지지 않고
+  **빈 상태로 시작**하며, 그 뒤 처음 저장할 때 읽지 못한 내용을 치운다.
+- 저장된 것이 없으면(처음 방문, 전체 삭제 뒤, 저장을 꺼 둔 경우) 초기 예시
+  대화로 시작한다. 이때는 내용이 바뀌기 전까지 아무것도 쓰지 않는다.
+- 상태가 바뀌면 250ms 안의 변경을 모아 한 번 쓴다. 불변 갱신이라 참조가 같은
+  대화는 다시 쓰지 않는다. 탭을 떠날 때(`pagehide`) 남은 변경을 내보낸다.
+- 저장소를 열 수 없으면(`unavailable`) 메모리로만 동작한다.
+
+### 불러온 대화에서 이어 보내기
+
+다음 요청에 필요한 값은 모두 `Conversation` 안에 있고 그대로 저장된다.
+응답의 원본 메시지(`providerMessage`)에 조각 순서와 불투명한 값이 들어 있어,
+불러온 뒤에도 `providerHistory.ts`가 새로 고치기 전과 같은 기록을 만든다.
+제공자별 테스트(`useChatSession.reload.test.ts`)가 새로 고친 경우와 아닌 경우의
+요청 본문이 같은지 비교한다.
+
+새로 고치면 사라지는 것은 키와 진행 중이던 요청뿐이다. 키는 다시 넣어야 한다.
+
+### 새로 고치던 시점에 진행 중이던 것
+
+불러온 직후 `settleRestored.ts`가 정리한다.
+
+- **받던 중이던 응답**: 받은 데까지 남기고 중단으로 마무리한다
+  (`interruptedBy: "reload"`). 그 요청의 측정 행은 없다(사용자가 중단했을 때와
+  같다).
+- **승인 대기 중이던 호출**: 그대로 두고, 불러온 뒤에 승인이나 거절을 받는다.
+  결정하면 대화 기록에서 도구 루프를 되살려 이어 간다. 그 턴은 응답을 받을
+  때의 시스템 프롬프트(`requestSystem`)로 보낸다.
+- **이어 갈 수 없는 호출**: 응답을 다 받기 전에 끊긴 호출, 자동 실행 결과가
+  기록되기 전에 끊긴 호출은 `skipped`, 사유 `expired`로 닫는다.
+
+승인 대기를 유지해도 되는 근거(2026-11-28 확인):
+
+| 확인한 것 | 문서 |
+| --- | --- |
+| Anthropic: 도구 결과는 새 요청에 앞의 메시지를 그대로 두고 덧붙여 보낸다. 보내는 시한은 적혀 있지 않다 | https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls |
+| Anthropic: 앞부분 검사는 내용만 보고 세션, ID, 사용자는 보지 않는다. 같은 내용을 새 요청으로 보내면 통과한다. `system`, `tools`, 앞선 메시지가 바뀌면 실패한다 | https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks |
+| Anthropic: 생각 블록의 서명에 만료 시간은 적혀 있지 않다 | https://platform.claude.com/docs/en/build-with-claude/thinking |
+| Gemini: 상태 없는 방식에서는 매 요청에 기록 전체를 보내고, 모델이 만든 스텝을 서명까지 그대로 돌려보낸다. 시한이나 서명 만료는 적혀 있지 않다 | https://ai.google.dev/gemini-api/docs/function-calling , https://ai.google.dev/gemini-api/docs/thought-signatures |
+
+문서에 "만료되지 않는다"는 문장이 있는 것은 아니다. 시한과 만료가 적혀 있지
+않고, 두 API 모두 서버에 대화를 두지 않는다는 점에서 가능하다고 판단했다.
+
+### 끄기, 전체 삭제, 기존 비우기 동작
+
+| 동작 | 화면 | 저장소 | 새로 고친 뒤 |
+| --- | --- | --- | --- |
+| 모두 비우기 (`clearAll`) | 대화, 측정, 감사 로그를 비운다 | 빈 상태를 저장한다 | 비어 있다 |
+| 기본 가짜 데이터 초기화 (`restoreDefaults`) | 예시 대화로 되돌린다 | 예시 대화를 저장한다 | 예시 대화 |
+| 전체 삭제 (`storage.eraseAll`) | 대화, 측정, 감사 로그, 시스템 프롬프트를 비운다 | 내용을 모두 지운다(설정만 남는다) | 처음 방문과 같다(예시 대화) |
+| 저장 끄기 (`storage.setPersistenceEnabled(false)`) | 그대로 | 내용을 모두 지우고 더 쓰지 않는다 | 예시 대화, 끈 설정은 유지 |
+| 저장 켜기 | 그대로 | 지금 상태를 바로 저장한다 | 그 상태 |
+
+## 측정 내보내기
+
+`telemetryToCsv`(`src/core/telemetryCsv.ts`)가 측정 행을 CSV 문자열로 만든다.
+훅의 `exportTelemetryCsv("conversation" | "all")`이 화면 상태에서 행을 만들어
+넘긴다.
+
+- 열: 시각, 대화 제목, 제공자, 모델, 새 입력, 출력, 캐시 읽기, 캐시 쓰기, 통화,
+  비용, 첫 글자 시간(ms), 결과(정상 또는 오류). "새 입력"은 캐시분을 뺀 값이다.
+- 키와 메시지 본문은 행 형식(`TelemetryCsvRow`)에 자리가 없다.
+- 맨 앞에 BOM을 두어 엑셀이 UTF-8로 읽게 한다. 줄바꿈은 CRLF다.
+- 따옴표, 쉼표, 줄바꿈이 든 셀은 따옴표로 감싼다. `=`, `+`, `-`, `@`, 탭, CR로
+  시작하는 글자 셀은 앞에 작은따옴표를 붙여 수식으로 읽히지 않게 한다.
 
 ## 제공자를 추가할 때
 

@@ -5,6 +5,7 @@ import { getModelById } from "@/core";
 import type { ProviderEvent } from "@/core";
 import { useChatSession } from "@/hooks/useChatSession";
 import { useTheme } from "@/hooks/useTheme";
+import { createIndexedDbStore } from "@/storage";
 import type { SimulationMode } from "@/types/console";
 import { ChatComposer } from "./ChatComposer";
 import { ConsoleHeader } from "./ConsoleHeader";
@@ -13,6 +14,9 @@ import { MessageFeed } from "./MessageFeed";
 import { SettingsPanel } from "./SettingsPanel";
 import { SystemPromptBar } from "./SystemPromptBar";
 import { TelemetryPanel } from "./TelemetryPanel";
+
+// 대화와 측정 기록을 두는 브라우저 저장소. 처음 읽거나 쓸 때 열린다.
+const sessionStore = createIndexedDbStore();
 
 export function ChatConsole() {
   const [draft, setDraft] = useState("");
@@ -37,7 +41,12 @@ export function ChatConsole() {
     feedEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
 
-  const session = useChatSession({ onProviderEvent: handleProviderEvent });
+  const session = useChatSession({
+    onProviderEvent: handleProviderEvent,
+    store: sessionStore,
+  });
+  // 저장된 내용을 읽는 동안에는 빈 화면이 잠깐 비치지 않게 본문을 가린다.
+  const isRestoring = session.storage.status === "loading";
   const {
     conversations,
     activeConversation,
@@ -144,7 +153,10 @@ export function ChatConsole() {
       />
 
       {/* 본문 3단 레이아웃 */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div
+        aria-busy={isRestoring}
+        className={`flex min-h-0 flex-1 overflow-hidden${isRestoring ? " invisible" : ""}`}
+      >
         <ConversationSidebar
           conversations={conversations}
           activeConversationId={activeConversationId}

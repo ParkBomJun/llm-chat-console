@@ -14,6 +14,8 @@ export {
 } from "./models";
 export type { ProviderInfo } from "./models";
 export { computeCost, ratesFor, totalInputTokens } from "./pricing";
+export { csvTextCell, TELEMETRY_CSV_HEADER, telemetryToCsv } from "./telemetryCsv";
+export type { TelemetryCsvRow } from "./telemetryCsv";
 export {
   executeFakeTool,
   findTool,

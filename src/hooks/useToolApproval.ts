@@ -51,6 +51,8 @@ export function useToolApproval(
 
       if (!rt) {
         // 루프 없이 남아 있던 승인 요청(초기 예시 대화 등). 대화 기록에서 이어 간다.
+        // 새로 고친 뒤에 이어 가는 턴은 그 응답을 받을 때의 시스템 프롬프트를 쓴다.
+        const system = message.requestSystem ?? deps.system;
         const adapter = deps.resolveAdapter(modelId);
         if (adapter) {
           rt = {
@@ -58,7 +60,7 @@ export function useToolApproval(
               adapter,
               request: {
                 model: modelId,
-                ...(deps.system ? { system: deps.system } : {}),
+                ...(system ? { system } : {}),
                 messages: toProviderHistory(conversation.messages.slice(0, index)),
                 tools: TOOLS,
                 maxOutputTokens: deps.maxOutputTokens,
@@ -73,6 +75,7 @@ export function useToolApproval(
             modelId,
             promptText: "",
             messageId,
+            system,
           };
           turns.adoptTurn(turnId, rt);
         }

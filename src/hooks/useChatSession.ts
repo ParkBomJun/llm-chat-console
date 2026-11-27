@@ -4,13 +4,16 @@ import { useCallback, useState } from "react";
 import { getModelById, MOCK_MODELS, TOOLS } from "@/core";
 import type { ProviderEvent } from "@/core";
 import type { ChatMessage, SimulationMode } from "@/types/console";
+import type { KeyValueStore } from "@/storage";
 import { toProviderHistory } from "./providerHistory";
+import { buildTelemetryCsv } from "./telemetryExport";
 import { formatNowTime, formatShortTime } from "./time";
 import { pendingAssistantMessage } from "./turnMessages";
 import { useAuditLog } from "./useAuditLog";
 import { useConversations } from "./useConversations";
 import { useProviderAccess } from "./useProviderAccess";
 import { useProviderStream } from "./useProviderStream";
+import { useSessionStorage } from "./useSessionStorage";
 import { useTelemetry } from "./useTelemetry";
 import { useToolApproval } from "./useToolApproval";
 import { useToolTurns } from "./useToolTurns";
@@ -22,19 +25,27 @@ const MAX_OUTPUT_TOKENS = 64_000;
 interface ChatSessionOptions {
   /** 어댑터 이벤트 구독자. 상태 반영이 끝난 뒤 이벤트마다 불린다. */
   onProviderEvent?: (event: ProviderEvent) => void;
+  /**
+   * 대화와 측정 기록을 둘 저장소. 주면 빈 상태로 시작해 저장된 내용을 불러오고,
+   * 그 뒤로 바뀔 때마다 저장한다. 주지 않으면 메모리로만 동작한다.
+   */
+  store?: KeyValueStore;
 }
 
 /**
  * 대화, 측정, 감사 로그 상태를 묶고 어댑터 스트림과 잇는다.
  * 화면 컴포넌트는 여기서 받은 상태를 그리고 동작만 호출한다.
  */
-export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
-  const conv = useConversations();
-  const telemetry = useTelemetry();
+export function useChatSession({
+  onProviderEvent,
+  store,
+}: ChatSessionOptions = {}) {
+  const conv = useConversations(Boolean(store));
+  const telemetry = useTelemetry(Boolean(store));
   const audit = useAuditLog();
   const stream = useProviderStream();
   const access = useProviderAccess();
-  const { nextUid, peekUid } = useUidCounter();
+  const { nextUid, peekUid, ensureAbove } = useUidCounter();
   const [simulationMode, setSimulationMode] = useState<SimulationMode>("auto");
 
   const isGenerating = stream.isStreaming;
@@ -51,6 +62,23 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
     nextUid,
     onProviderEvent,
   });
+
+  const { cancel: cancelStream } = stream;
+  const { forget: forgetTurns } = turns;
+  const resetRuntime = useCallback(() => {
+    cancelStream();
+    forgetTurns();
+  }, [cancelStream, forgetTurns]);
+  const storage = useSessionStorage({
+    store,
+    conv,
+    telemetry,
+    audit,
+    access,
+    ensureUidAbove: ensureAbove,
+    resetRuntime,
+  });
+  const isRestoring = storage.status === "loading";
 
   // 가짜(mock) 응답이 든 대화를 실제 제공자에게 보내게 되는지
   const sendsFakeHistory =
@@ -73,7 +101,7 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
   const send = useCallback(
     (rawPrompt: string, mockScenario?: SimulationMode): boolean => {
       const promptText = rawPrompt.trim();
-      if (!promptText || isGenerating) return false;
+      if (!promptText || isGenerating || isRestoring) return false;
 
       const modelId = selectedModelId;
       const makeAdapter = access.adapterFactoryFor(modelId);
@@ -93,7 +121,8 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
         modelId,
         nowFull,
         turnId,
-        1
+        1,
+        access.system
       );
       const isNewConversation = !conv.activeConversationId;
       const conversationId = conv.activeConversationId ?? nextUid("conv");
@@ -137,6 +166,7 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
       access,
       conv,
       isGenerating,
+      isRestoring,
       nextUid,
       peekUid,
       selectedModelId,
@@ -195,6 +225,20 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
     [cancelActiveStream, conv, turns]
   );
 
+  /**
+   * 측정 행을 CSV 문자열로 만든다. "conversation"이면 지금 대화의 행만,
+   * "all"이면 전체다. 키와 메시지 본문은 들어가지 않는다.
+   */
+  const exportTelemetryCsv = useCallback(
+    (scope: "conversation" | "all"): string =>
+      buildTelemetryCsv(
+        telemetry.entries,
+        conv.conversations,
+        scope === "conversation" ? (conv.activeConversationId ?? "none") : null
+      ),
+    [conv.activeConversationId, conv.conversations, telemetry.entries]
+  );
+
   const clearAll = useCallback(() => {
     stream.cancel();
     turns.forget();
@@ -237,5 +281,7 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
     deleteConversation,
     clearAll,
     restoreDefaults,
+    exportTelemetryCsv,
+    storage,
   };
 }

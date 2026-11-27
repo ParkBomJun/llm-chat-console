@@ -197,6 +197,73 @@ Claude가 맡지 않는 파일(`src/components/**` 중 `ChatConsole.tsx` 제외,
 `FakeErrorData`를 만들고 있어, 필수로 바꾸면 타입 검사가 깨지기 때문이다.
 2차 커밋이 병합되면 바로 필수로 바꾼다.
 
+## 12. 저장과 내보내기
+
+대화와 측정 기록이 브라우저(IndexedDB)에 저장되고, 측정을 CSV로 내보낼 수
+있게 됐다. 훅은 준비돼 있고 화면이 없다. 모두 `useChatSession()`이 돌려준다.
+`ChatConsole.tsx`에서 props로 내려 주는 일은 Claude가 하니, 받을 컴포넌트와
+prop 이름을 알려 주면 된다.
+
+### 내보내기 버튼 (`TelemetryPanel.tsx`)
+
+- `exportTelemetryCsv(scope: "conversation" | "all"): string`. 지금 대화의 행만,
+  또는 전체 행을 CSV 문자열로 준다. 맨 앞에 BOM이 들어 있다.
+- 버튼 두 개(현재 대화, 전체) 또는 버튼 하나와 선택 메뉴가 필요하다.
+- 내려받기는 화면에서 한다. 문자열을 고치지 말고 그대로 쓴다:
+  `new Blob([csv], { type: "text/csv;charset=utf-8" })`.
+  파일 이름은 `telemetry-YYYYMMDD-HHMM.csv` 정도를 권한다.
+- 행이 없으면 머리글만 든 파일이 나온다. 그때는 버튼을 끄는 편이 낫다.
+
+### 저장 켜기와 끄기, 전체 삭제 (`SettingsPanel.tsx`)
+
+`storage` 객체에 있다.
+
+| 값 | 뜻 |
+| --- | --- |
+| `storage.status` | `"loading"`(읽는 중), `"ready"`, `"unavailable"`(저장소를 쓸 수 없어 메모리로만 동작), `"off"`(저장소 없이 띄움. 테스트용) |
+| `storage.persistenceEnabled` | 지금 저장하고 있는지 |
+| `storage.setPersistenceEnabled(enabled)` | 켜고 끈다. **끄면 저장된 내용이 바로 지워진다.** 화면의 내용은 남는다 |
+| `storage.eraseAll()` | 전체 삭제. 저장된 내용과 화면의 대화, 측정, 감사 로그, 시스템 프롬프트를 모두 비운다. 키는 건드리지 않는다 |
+| `storage.restoreOutcome` | `"restored"`, `"none"`, `"version_mismatch"`, `"corrupt"` |
+
+- 켜기·끄기 스위치 옆에 "이 브라우저에만 저장된다. API 키는 저장하지 않는다"는
+  설명이 필요하다. 끌 때는 저장된 내용이 지워진다는 확인을 받는다.
+- 전체 삭제는 되돌릴 수 없으므로 확인을 받는다.
+- 기존 두 버튼과의 차이를 문구로 구분해야 한다.
+  - "모두 비우기": 화면을 비우고 그 빈 상태가 저장된다. 새로 고쳐도 비어 있다.
+  - "기본 가짜 데이터 초기화": 예시 대화로 되돌리고 그 상태가 저장된다.
+  - "전체 삭제": 저장소에서 지운다. 새로 고치면 처음 방문한 것처럼 예시
+    대화가 나온다.
+- `status`가 `"unavailable"`이면 스위치를 끄고 "이 브라우저에서는 저장할 수
+  없다"고 알린다.
+- `restoreOutcome`이 `"version_mismatch"`나 `"corrupt"`면 "저장된 내용을 읽을 수
+  없어 빈 상태로 시작했다"는 안내를 한 번 보여 준다.
+- `status`가 `"loading"`인 동안에는 `ChatConsole.tsx`가 본문을 가린다
+  (`invisible`, `aria-busy`). 보통 수십 ms다. 다른 표시를 원하면 알려 달라.
+
+### 불러온 대화의 표시 (`MessageBubble.tsx`)
+
+- 새로 고칠 때 받던 중이던 응답에는 `interruptedBy: "reload"`가 붙고, 본문
+  끝에 "(새로 고침으로 스트리밍이 중단되었습니다.)"가 덧붙는다. 사용자가 직접
+  멈춘 응답과 구분해 보여 주려면 이 필드를 쓴다.
+- 불러온 대화에서 실제 제공자 모델을 쓰려면 키를 다시 넣어야 한다. 키가 없는
+  동안에는 모델 선택이 mock으로 돌아가 있다. 대화에 실제 모델의 응답이 있는데
+  그 제공자의 키가 없으면 "키를 다시 넣어야 이어 보낼 수 있다"는 안내가 있으면
+  좋다. 판단은 `message.modelId`의 제공자와 `providersWithKey`로 한다.
+
+### 만료된 승인 카드 (`ToolApprovalCard.tsx`)
+
+- 승인 대기 중에 새로 고친 호출은 대부분 **그대로 대기 상태로 돌아온다.**
+  승인이나 거절을 누르면 이어 간다. 표시를 바꿀 필요가 없다.
+- 다만 실제 제공자의 호출인데 키를 아직 다시 넣지 않았으면, 결정은 기록되지만
+  모델에게 결과를 보내지 못한다(다음에 메시지를 보낼 때 함께 간다). 이때는
+  버튼 옆에 "키를 넣은 뒤 결정하면 답이 이어진다"는 안내를 권한다.
+- 이어 갈 수 없는 호출은 `status: "skipped"`, `skipReason: "expired"`로 닫혀
+  온다. 응답을 다 받기 전에 새로 고친 경우다. 카드는 `decision: "rejected"`로
+  닫혀 있으니, 같은 `callId`의 `skipReason`이 `"expired"`면 "거절됨" 대신
+  "새로 고침으로 만료됨"으로 보여 준다. `ToolSkipReason`에 `"expired"`가
+  추가됐다(11절의 `limit`, `aborted`에 더해).
+
 ## 처리한 것 (`docs/core-requests.md`)
 
 | 요청 | 처리 |

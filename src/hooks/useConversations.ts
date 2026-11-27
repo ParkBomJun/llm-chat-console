@@ -33,14 +33,23 @@ function cloneInitialConversations(): Conversation[] {
   return structuredClone(INITIAL_CONVERSATIONS);
 }
 
-/** 대화 목록, 현재 대화, 선택된 모델 */
-export function useConversations() {
+export interface ConversationsState {
+  conversations: Conversation[];
+  activeConversationId: string | null;
+  selectedModelId: ModelId;
+}
+
+/**
+ * 대화 목록, 현재 대화, 선택된 모델.
+ * startEmpty면 초기 예시 대화 없이 빈 상태로 시작한다(저장된 내용을 불러오는 동안).
+ */
+export function useConversations(startEmpty = false) {
   const [conversations, setConversations] = useState<Conversation[]>(() =>
-    cloneInitialConversations()
+    startEmpty ? [] : cloneInitialConversations()
   );
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
-  >("conv-01");
+  >(startEmpty ? null : "conv-01");
   const [selectedModelId, setSelectedModelId] = useState<ModelId>("model-c");
 
   const activeConversation =
@@ -107,6 +116,13 @@ export function useConversations() {
     setConversations(initialConvs);
     setActiveConversationId(initialConvs[0]?.id ?? null);
     setSelectedModelId(initialConvs[0]?.selectedModelId ?? "model-c");
+  }, []);
+
+  /** 저장된 상태로 통째로 바꾼다. */
+  const hydrate = useCallback((state: ConversationsState) => {
+    setConversations(state.conversations);
+    setActiveConversationId(state.activeConversationId);
+    setSelectedModelId(state.selectedModelId);
   }, []);
 
   const startExchange = useCallback((start: ExchangeStart) => {
@@ -188,6 +204,7 @@ export function useConversations() {
     remove,
     clearAll,
     restoreDefaults,
+    hydrate,
     startExchange,
     applyEvent,
     interruptStreaming,
