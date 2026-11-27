@@ -64,18 +64,18 @@ export function ToolApprovalCard({
         <div className="rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5">
           <dt className="text-[var(--fg-muted)]">대상 서비스 식별자</dt>
           <dd className="mt-0.5 font-mono font-semibold text-[var(--fg-primary)]">
-            {data.serviceId}
+            {String(data.input.serviceId)}
           </dd>
         </div>
         <div className="rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5">
           <dt className="text-[var(--fg-muted)]">안전 유예 시간</dt>
           <dd className="mt-0.5 font-tabular font-semibold text-[var(--fg-primary)]">
-            {data.graceSeconds}초 드레인 후 재기동
+            {String(data.input.graceSeconds)}초 드레인 후 재기동
           </dd>
         </div>
         <div className="rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5 sm:col-span-2">
           <dt className="text-[var(--fg-muted)]">요청 사유</dt>
-          <dd className="mt-0.5 text-[var(--fg-primary)]">{data.reason}</dd>
+          <dd className="mt-0.5 text-[var(--fg-primary)]">{String(data.input.reason)}</dd>
         </div>
       </dl>
 

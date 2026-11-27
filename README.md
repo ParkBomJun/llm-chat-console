@@ -28,4 +28,7 @@
 ```bash
 npm run dev
 npm run build
+npm test
 ```
+
+구조와 폴더 규칙은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)를 참고하세요.

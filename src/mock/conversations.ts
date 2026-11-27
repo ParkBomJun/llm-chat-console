@@ -52,9 +52,11 @@ heartbeat_lag_ms: 12480
         toolApproval: {
           id: "tool-req-01",
           toolName: "restart_service",
-          serviceId: "queue-dispatcher-02",
-          graceSeconds: 15,
-          reason: "하트비트 지연(12,480ms) 및 배치 슬롯 포화 해소",
+          input: {
+            serviceId: "queue-dispatcher-02",
+            graceSeconds: 15,
+            reason: "하트비트 지연(12,480ms) 및 배치 슬롯 포화 해소",
+          },
           decision: "pending",
         },
       },

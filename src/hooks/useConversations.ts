@@ -1,0 +1,147 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import type { ProviderEvent } from "@/core";
+import { INITIAL_CONVERSATIONS } from "@/mock";
+import type { Conversation, ModelId } from "@/types/console";
+import {
+  applyProviderEvent,
+  beginExchange,
+  markErrorRetried,
+  markInterrupted,
+  resolveToolApproval,
+  type ExchangeStart,
+  type StreamEventContext,
+  type StreamTarget,
+  type ToolResolution,
+} from "./conversationUpdates";
+import { formatShortTime } from "./time";
+
+function cloneInitialConversations(): Conversation[] {
+  return structuredClone(INITIAL_CONVERSATIONS);
+}
+
+/** 대화 목록, 현재 대화, 선택된 모델 */
+export function useConversations() {
+  const [conversations, setConversations] = useState<Conversation[]>(() =>
+    cloneInitialConversations()
+  );
+  const [activeConversationId, setActiveConversationId] = useState<
+    string | null
+  >("conv-01");
+  const [selectedModelId, setSelectedModelId] = useState<ModelId>("model-c");
+
+  const activeConversation =
+    conversations.find((c) => c.id === activeConversationId) ?? null;
+
+  const select = useCallback(
+    (id: string) => {
+      setActiveConversationId(id);
+      const target = conversations.find((c) => c.id === id);
+      if (target) setSelectedModelId(target.selectedModelId);
+    },
+    [conversations]
+  );
+
+  const changeModel = useCallback(
+    (nextModel: ModelId) => {
+      setSelectedModelId(nextModel);
+      if (!activeConversationId) return;
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === activeConversationId
+            ? { ...c, selectedModelId: nextModel }
+            : c
+        )
+      );
+    },
+    [activeConversationId]
+  );
+
+  const create = useCallback(
+    (newId: string) => {
+      const newConv: Conversation = {
+        id: newId,
+        title: "새 가상 세션",
+        summaryTag: "빈 대화",
+        updatedAt: formatShortTime(),
+        selectedModelId,
+        messages: [],
+      };
+      setConversations((prev) => [newConv, ...prev]);
+      setActiveConversationId(newId);
+    },
+    [selectedModelId]
+  );
+
+  const remove = useCallback(
+    (id: string) => {
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (activeConversationId !== id) return;
+      const next = conversations.find((c) => c.id !== id);
+      setActiveConversationId(next?.id ?? null);
+      if (next) setSelectedModelId(next.selectedModelId);
+    },
+    [activeConversationId, conversations]
+  );
+
+  const clearAll = useCallback(() => {
+    setConversations([]);
+    setActiveConversationId(null);
+  }, []);
+
+  const restoreDefaults = useCallback(() => {
+    const initialConvs = cloneInitialConversations();
+    setConversations(initialConvs);
+    setActiveConversationId(initialConvs[0]?.id ?? null);
+    setSelectedModelId(initialConvs[0]?.selectedModelId ?? "model-c");
+  }, []);
+
+  const startExchange = useCallback((start: ExchangeStart) => {
+    setConversations((prev) => beginExchange(prev, start));
+    if (start.isNewConversation) setActiveConversationId(start.conversationId);
+  }, []);
+
+  const applyEvent = useCallback(
+    (
+      target: StreamTarget,
+      event: ProviderEvent,
+      context?: StreamEventContext
+    ) => {
+      setConversations((prev) =>
+        applyProviderEvent(prev, target, event, context)
+      );
+    },
+    []
+  );
+
+  const interruptStreaming = useCallback(() => {
+    setConversations((prev) => markInterrupted(prev));
+  }, []);
+
+  const markRetried = useCallback((target: StreamTarget) => {
+    setConversations((prev) => markErrorRetried(prev, target));
+  }, []);
+
+  const resolveTool = useCallback((resolution: ToolResolution) => {
+    setConversations((prev) => resolveToolApproval(prev, resolution));
+  }, []);
+
+  return {
+    conversations,
+    activeConversationId,
+    activeConversation,
+    selectedModelId,
+    select,
+    changeModel,
+    create,
+    remove,
+    clearAll,
+    restoreDefaults,
+    startExchange,
+    applyEvent,
+    interruptStreaming,
+    markRetried,
+    resolveTool,
+  };
+}

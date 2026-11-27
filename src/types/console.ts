@@ -1,36 +1,21 @@
-export type ModelId = "model-a" | "model-b" | "model-c" | "model-d";
+import type { MockScenario } from "@/core";
+
+/** 화면 상태에서 쓰는 모델 식별자. 값은 core의 ModelInfo.id다. */
+export type ModelId = string;
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
-export type SimulationMode =
-  | "auto"
-  | "code_reply"
-  | "tool_restart"
-  | "fake_error";
-
-export interface MockModel {
-  id: ModelId;
-  name: ModelId;
-  tierLabel: string;
-  description: string;
-  contextLimitTokens: number;
-  /** 합성 연산 단위(CU) 기준 1,000토큰당 가상 단가 (실제 통화·가격 아님) */
-  inputRateCuPer1k: number;
-  cachedInputRateCuPer1k: number;
-  outputRateCuPer1k: number;
-  typicalTtftMs: number;
-  streamStepChars: number;
-}
+/** 응답 유형 선택값. mock 어댑터의 시나리오로 그대로 넘긴다. */
+export type SimulationMode = MockScenario;
 
 export type ToolDecision = "pending" | "approved" | "rejected";
 
 export interface ToolApprovalCardData {
   id: string;
-  toolName: "restart_service";
-  serviceId: string;
-  graceSeconds: number;
-  reason: string;
+  toolName: string;
+  /** 모델이 요청한 도구 입력 */
+  input: Record<string, unknown>;
   decision: ToolDecision;
   decidedAt?: string;
 }
@@ -54,8 +39,7 @@ export interface ChatMessage {
   toolApproval?: ToolApprovalCardData;
   fakeError?: FakeErrorData;
   auditResult?: {
-    toolName: "restart_service";
-    serviceId: string;
+    toolName: string;
     decision: "approved" | "rejected";
   };
 }
@@ -90,8 +74,9 @@ export interface AuditLogEntry {
   conversationId: string;
   conversationTitle: string;
   modelId: ModelId;
-  toolName: "restart_service";
-  serviceId: string;
+  toolName: string;
+  /** 도구가 겨냥한 대상 (예: 서비스 식별자) */
+  target: string;
   decision: "approved" | "rejected";
   note: string;
 }
