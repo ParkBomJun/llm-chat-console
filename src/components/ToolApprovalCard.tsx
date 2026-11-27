@@ -16,6 +16,76 @@ interface ToolApprovalCardProps {
   onDecide: (decision: "approved" | "rejected") => void;
 }
 
+interface InputFieldRow {
+  key: string;
+  label: string;
+  value: string;
+  fullWidth?: boolean;
+  mono?: boolean;
+}
+
+function formatInputValue(val: unknown): string | null {
+  if (val === undefined || val === null) return null;
+  if (typeof val === "string") return val.trim().length > 0 ? val : "(빈 문자열)";
+  if (typeof val === "number" || typeof val === "boolean") return String(val);
+  try {
+    return JSON.stringify(val);
+  } catch {
+    return String(val);
+  }
+}
+
+function buildInputRows(input: Record<string, unknown>): InputFieldRow[] {
+  const rows: InputFieldRow[] = [];
+  const handled = new Set<string>();
+
+  const serviceId = formatInputValue(input.serviceId);
+  if (serviceId !== null) {
+    handled.add("serviceId");
+    rows.push({
+      key: "serviceId",
+      label: "대상 서비스 식별자",
+      value: serviceId,
+      mono: true,
+    });
+  }
+
+  const grace = formatInputValue(input.graceSeconds);
+  if (grace !== null) {
+    handled.add("graceSeconds");
+    rows.push({
+      key: "graceSeconds",
+      label: "안전 유예 시간",
+      value: `${grace}초 드레인 후 재기동`,
+    });
+  }
+
+  const reason = formatInputValue(input.reason);
+  if (reason !== null) {
+    handled.add("reason");
+    rows.push({
+      key: "reason",
+      label: "요청 사유",
+      value: reason,
+      fullWidth: true,
+    });
+  }
+
+  for (const [k, rawVal] of Object.entries(input)) {
+    if (handled.has(k)) continue;
+    const formatted = formatInputValue(rawVal);
+    if (formatted === null) continue;
+    rows.push({
+      key: k,
+      label: k,
+      value: formatted,
+      mono: true,
+    });
+  }
+
+  return rows;
+}
+
 export function ToolApprovalCard({
   data,
   disabled,
@@ -23,6 +93,7 @@ export function ToolApprovalCard({
 }: ToolApprovalCardProps) {
   const isPending = data.decision === "pending";
   const isApproved = data.decision === "approved";
+  const inputRows = buildInputRows(data.input);
 
   const containerStyle = isPending
     ? "border-2 border-dashed border-[var(--amber-ink)] bg-[var(--amber-soft)]"
@@ -60,24 +131,31 @@ export function ToolApprovalCard({
         )}
       </div>
 
-      <dl className="mt-2.5 grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
-        <div className="rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5">
-          <dt className="text-[var(--fg-muted)]">대상 서비스 식별자</dt>
-          <dd className="mt-0.5 font-mono font-semibold text-[var(--fg-primary)]">
-            {String(data.input.serviceId)}
-          </dd>
-        </div>
-        <div className="rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5">
-          <dt className="text-[var(--fg-muted)]">안전 유예 시간</dt>
-          <dd className="mt-0.5 font-tabular font-semibold text-[var(--fg-primary)]">
-            {String(data.input.graceSeconds)}초 드레인 후 재기동
-          </dd>
-        </div>
-        <div className="rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5 sm:col-span-2">
-          <dt className="text-[var(--fg-muted)]">요청 사유</dt>
-          <dd className="mt-0.5 text-[var(--fg-primary)]">{String(data.input.reason)}</dd>
-        </div>
-      </dl>
+      {inputRows.length > 0 ? (
+        <dl className="mt-2.5 grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+          {inputRows.map((row) => (
+            <div
+              key={row.key}
+              className={`rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5 ${
+                row.fullWidth ? "sm:col-span-2" : ""
+              }`}
+            >
+              <dt className="text-[var(--fg-muted)]">{row.label}</dt>
+              <dd
+                className={`mt-0.5 text-[var(--fg-primary)] ${
+                  row.mono ? "font-mono font-semibold" : "font-medium"
+                }`}
+              >
+                {row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-2.5 rounded-[4px] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--fg-muted)]">
+          전달된 세부 입력 인자가 없습니다.
+        </p>
+      )}
 
       {isPending ? (
         <div className="mt-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">

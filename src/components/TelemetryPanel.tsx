@@ -3,13 +3,12 @@
 import { useState } from "react";
 import type { AuditLogEntry, TelemetryEntry } from "@/types/console";
 import { AuditLogList } from "./AuditLogList";
+import { IconActivity, IconX } from "./Icons";
 import {
-  IconActivity,
-  IconAlertTriangle,
-  IconCircleOff,
-  IconX,
-  IconZap,
-} from "./Icons";
+  formatTelemetryCost,
+  summarizeTotalsByCurrency,
+} from "./telemetryFormat";
+import { TelemetryTable } from "./TelemetryTable";
 
 interface TelemetryPanelProps {
   entries: TelemetryEntry[];
@@ -44,11 +43,14 @@ export function TelemetryPanel({
     (sum, item) => sum + item.outputTokens,
     0
   );
-  const cacheHitCount = visibleEntries.filter((item) => item.cacheReused).length;
-  const totalCostCu =
-    Math.round(
-      visibleEntries.reduce((sum, item) => sum + item.costCu, 0) * 100
-    ) / 100;
+  const totalCacheReadTokens = visibleEntries.reduce(
+    (sum, item) => sum + item.cacheReadTokens,
+    0
+  );
+  const totalCacheWriteTokens = visibleEntries.reduce(
+    (sum, item) => sum + item.cacheWriteTokens,
+    0
+  );
   const avgTtftMs =
     totalRequests > 0
       ? Math.round(
@@ -56,6 +58,7 @@ export function TelemetryPanel({
             totalRequests
         )
       : 0;
+  const currencyTotals = summarizeTotalsByCurrency(visibleEntries);
 
   const panelBody = (
     <div className="flex h-full flex-col bg-[var(--bg-panel)] text-[var(--fg-primary)]">
@@ -67,7 +70,7 @@ export function TelemetryPanel({
             <span>요청별 측정 패널</span>
           </h2>
           <p className="mt-0.5 text-[11px] text-[var(--fg-muted)]">
-            가상 연산 단위(CU) 기준 · 실제 과금 아님
+            입·출력·캐시 토큰 및 통화별 비용(CU · USD) 분리 집계
           </p>
         </div>
 
@@ -114,7 +117,7 @@ export function TelemetryPanel({
         </div>
       </div>
 
-      {/* 중앙 스크롤 영역: 요청별 한 줄 측정표 + 도구 감사 로그 */}
+      {/* 중앙 스크롤 영역 */}
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
         <section aria-label="요청별 측정 기록">
           <div className="mb-1.5 flex items-center justify-between text-[11px] text-[var(--fg-muted)]">
@@ -123,120 +126,63 @@ export function TelemetryPanel({
             </span>
             <span className="font-tabular">{totalRequests}건 표시 중</span>
           </div>
-
-          {visibleEntries.length === 0 ? (
-            <div className="rounded-md border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4 text-center text-xs text-[var(--fg-muted)]">
-              표시할 요청 측정 기록이 없습니다. 메시지를 보내면 요청마다 한 줄씩
-              기록됩니다.
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
-              <table className="w-full min-w-[390px] border-collapse text-left text-[11px]">
-                <thead>
-                  <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--fg-secondary)]">
-                    <th className="px-2 py-1.5 font-semibold whitespace-nowrap">
-                      모델
-                    </th>
-                    <th className="px-2 py-1.5 font-semibold whitespace-nowrap text-right">
-                      입·출력 토큰
-                    </th>
-                    <th className="px-2 py-1.5 font-semibold whitespace-nowrap">
-                      캐시
-                    </th>
-                    <th className="px-2 py-1.5 font-semibold whitespace-nowrap text-right">
-                      비용(CU)
-                    </th>
-                    <th className="px-2 py-1.5 font-semibold whitespace-nowrap text-right">
-                      첫 글자
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {visibleEntries.map((row, idx) => (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-[var(--bg-subtle)]/60 transition-colors"
-                    >
-                      <td className="px-2 py-2 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1 font-tabular font-semibold text-[var(--fg-primary)]">
-                          {row.outcome === "error" ? (
-                            <IconAlertTriangle
-                              className="h-3 w-3 shrink-0 text-[var(--danger-ink)]"
-                              aria-hidden="false"
-                              aria-label="오류 요청"
-                            />
-                          ) : (
-                            <span className="text-[10px] text-[var(--fg-muted)]">
-                              #{idx + 1}
-                            </span>
-                          )}
-                          <span>{row.modelId}</span>
-                        </div>
-                      </td>
-                      <td className="px-2 py-2 whitespace-nowrap text-right font-tabular text-[var(--fg-primary)]">
-                        {row.inputTokens.toLocaleString()} /{" "}
-                        {row.outputTokens.toLocaleString()}
-                      </td>
-                      <td className="px-2 py-2 whitespace-nowrap">
-                        {row.cacheReused ? (
-                          <span className="inline-flex items-center gap-0.5 rounded-[3px] border border-solid border-[var(--teal-ink)] bg-[var(--teal-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--teal-ink)]">
-                            <IconZap className="h-2.5 w-2.5 shrink-0" />
-                            재사용
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-0.5 rounded-[3px] border border-dashed border-[var(--border-strong)] bg-transparent px-1.5 py-0.5 text-[10px] text-[var(--fg-muted)]">
-                            <IconCircleOff className="h-2.5 w-2.5 shrink-0" />
-                            미사용
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-2 py-2 whitespace-nowrap text-right font-tabular font-medium text-[var(--fg-primary)]">
-                        {row.costCu.toFixed(2)}
-                      </td>
-                      <td className="px-2 py-2 whitespace-nowrap text-right font-tabular text-[var(--fg-secondary)]">
-                        {row.ttftMs.toLocaleString()}ms
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <TelemetryTable entries={visibleEntries} />
         </section>
 
         <AuditLogList auditLogs={auditLogs} />
       </div>
 
-      {/* 맨 아래 고정 합계 푸터 */}
+      {/* 맨 아래 고정 합계 푸터 (통화별 합계 분리) */}
       <footer
         aria-label="측정 합계 요약"
         className="mt-auto border-t-2 border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-3"
       >
         <div className="flex items-center justify-between text-xs font-bold text-[var(--fg-primary)]">
           <span>측정 합계 ({totalRequests}건)</span>
-          <span className="font-tabular text-sm text-[var(--accent-primary)]">
-            총 {totalCostCu.toFixed(2)} CU
+          <span className="font-tabular text-[11px] text-[var(--fg-secondary)]">
+            평균 첫 글자 {avgTtftMs.toLocaleString()}ms
           </span>
         </div>
 
-        <dl className="mt-2 grid grid-cols-3 gap-1.5 text-[11px]">
-          <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-1.5">
-            <dt className="text-[var(--fg-muted)]">입·출력 합계</dt>
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-[11px]">
+          {currencyTotals.map((c) => (
+            <div
+              key={c.currency}
+              className="flex items-center justify-between gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2 py-1.5"
+            >
+              <span className="font-mono text-[10px] font-semibold text-[var(--fg-secondary)]">
+                {c.currency} ({c.count}건)
+              </span>
+              <span className="font-tabular font-bold text-[var(--accent-primary)]">
+                {formatTelemetryCost(c.total, c.currency)}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <dl className="mt-1.5 grid grid-cols-4 gap-1 text-[10px]">
+          <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-1.5 py-1">
+            <dt className="text-[var(--fg-muted)]">입력</dt>
             <dd className="mt-0.5 font-tabular font-semibold text-[var(--fg-primary)]">
-              {totalInputTokens.toLocaleString()} /{" "}
+              {totalInputTokens.toLocaleString()}
+            </dd>
+          </div>
+          <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-1.5 py-1">
+            <dt className="text-[var(--fg-muted)]">출력</dt>
+            <dd className="mt-0.5 font-tabular font-semibold text-[var(--fg-primary)]">
               {totalOutputTokens.toLocaleString()}
             </dd>
           </div>
-          <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-1.5">
-            <dt className="text-[var(--fg-muted)]">캐시 재사용</dt>
-            <dd className="mt-0.5 font-tabular font-semibold text-[var(--fg-primary)]">
-              {cacheHitCount} / {totalRequests}건
+          <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-1.5 py-1">
+            <dt className="text-[var(--fg-muted)]">캐시 읽기</dt>
+            <dd className="mt-0.5 font-tabular font-semibold text-[var(--teal-ink)]">
+              {totalCacheReadTokens.toLocaleString()}
             </dd>
           </div>
-          <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-1.5">
-            <dt className="text-[var(--fg-muted)]">평균 첫 글자</dt>
-            <dd className="mt-0.5 font-tabular font-semibold text-[var(--fg-primary)]">
-              {avgTtftMs.toLocaleString()}ms
+          <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-1.5 py-1">
+            <dt className="text-[var(--fg-muted)]">캐시 쓰기</dt>
+            <dd className="mt-0.5 font-tabular font-semibold text-[var(--amber-ink)]">
+              {totalCacheWriteTokens.toLocaleString()}
             </dd>
           </div>
         </dl>
@@ -248,7 +194,7 @@ export function TelemetryPanel({
     <>
       <aside
         aria-label="요청별 측정 사이드바"
-        className="hidden xl:block xl:w-[430px] xl:shrink-0 border-l border-[var(--border-hairline)]"
+        className="hidden xl:block xl:w-[445px] xl:shrink-0 border-l border-[var(--border-hairline)]"
       >
         {panelBody}
       </aside>
@@ -265,7 +211,7 @@ export function TelemetryPanel({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-50 h-full w-[min(94vw,430px)] border-l border-[var(--border-strong)] shadow-xl">
+          <div className="relative z-50 h-full w-[min(95vw,445px)] border-l border-[var(--border-strong)] shadow-xl">
             {panelBody}
           </div>
         </div>

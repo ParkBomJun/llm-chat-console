@@ -1,12 +1,12 @@
 "use client";
 
+import { getModelById } from "@/core";
 import type { ChatMessage, ModelId } from "@/types/console";
+import { ErrorNoticeCard } from "./ErrorNoticeCard";
 import {
-  IconAlertTriangle,
   IconBot,
   IconCheckCircle,
   IconLoader,
-  IconRotateCcw,
   IconUser,
   IconXOctagon,
 } from "./Icons";
@@ -83,18 +83,19 @@ export function MessageBubble({
     );
   }
 
-  /* 모델 응답 말풍선 */
+  const effectiveModelId = msg.modelId ?? selectedModelId;
+  const modelInfo = getModelById(effectiveModelId);
+  const isMockModel = modelInfo.provider === "mock";
+
   return (
     <article
-      aria-label={`${msg.modelId ?? "모델"} 응답 메시지`}
+      aria-label={`${effectiveModelId} 응답 메시지`}
       className="mr-auto w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 shadow-2xs"
     >
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-1.5 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--fg-primary)]">
           <IconBot className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
-          <span className="font-mono">
-            {msg.modelId ?? selectedModelId}
-          </span>
+          <span className="font-mono">{effectiveModelId}</span>
           {msg.isWaitingFirstToken && (
             <span className="inline-flex items-center gap-1 rounded-[3px] border border-dashed border-[var(--amber-ink)] bg-[var(--amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber-ink)]">
               <IconLoader className="h-3 w-3 animate-spin" />
@@ -122,20 +123,22 @@ export function MessageBubble({
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fg-primary)]">
             <IconLoader className="h-4 w-4 shrink-0 animate-spin text-[var(--accent-primary)]" />
             <span>
-              {msg.modelId} 가상 워커에서 첫 글자(TTFT)를 준비하고
-              있습니다…
+              {isMockModel
+                ? `${effectiveModelId} 가상 워커에서 첫 글자(TTFT)를 준비하고 있습니다…`
+                : `${modelInfo.name} 스트림에서 첫 응답 조각(TTFT)을 기다리고 있습니다…`}
             </span>
           </div>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-xs bg-[var(--bg-subtle)]">
             <div className="h-full w-2/3 bg-[var(--accent-primary)] animate-pulse-bar" />
           </div>
           <p className="mt-1.5 text-[11px] text-[var(--fg-muted)]">
-            컨텍스트 캐시 대조 및 스트림 슬롯 배정 중
+            {isMockModel
+              ? "컨텍스트 캐시 대조 및 스트림 슬롯 배정 중"
+              : "제공자 API 연결 및 프롬프트 캐시 확인 중"}
           </p>
         </div>
       ) : null}
 
-      {/* 본문 및 코드 블록 */}
       {msg.content ? (
         <MessageContent
           content={msg.content}
@@ -143,7 +146,6 @@ export function MessageBubble({
         />
       ) : null}
 
-      {/* 도구 승인 카드 (restart_service) */}
       {msg.toolApproval ? (
         <ToolApprovalCard
           data={msg.toolApproval}
@@ -152,47 +154,17 @@ export function MessageBubble({
         />
       ) : null}
 
-      {/* 오류 상태 (가짜 오류 1종) */}
       {msg.fakeError ? (
-        <section
-          role="alert"
-          aria-label="가짜 오류 상태 안내"
-          className="mt-2 rounded-md border-2 border-double border-[var(--danger-ink)] bg-[var(--danger-soft)] p-3.5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--danger-ink)]">
-              <IconAlertTriangle className="h-4 w-4 shrink-0" />
-              <span>오류 발생 · {msg.fakeError.title}</span>
-            </span>
-            <span className="rounded-[3px] border border-[var(--danger-ink)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger-ink)]">
-              {msg.fakeError.code}
-            </span>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-[var(--fg-primary)]">
-            {msg.fakeError.detail}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={isGenerating}
-              onClick={() =>
-                onRetry(
-                  msg.id,
-                  msg.fakeError?.retryPrompt ??
-                    "이전 요청을 다시 실행해 주세요."
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 cursor-pointer"
-            >
-              <IconRotateCcw className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {msg.fakeError.retried
-                  ? "다시 재시도"
-                  : "정상 스트림으로 다시 시도"}
-              </span>
-            </button>
-          </div>
-        </section>
+        <ErrorNoticeCard
+          error={msg.fakeError}
+          disabled={isGenerating}
+          onRetry={() =>
+            onRetry(
+              msg.id,
+              msg.fakeError?.retryPrompt ?? "이전 요청을 다시 실행해 주세요."
+            )
+          }
+        />
       ) : null}
     </article>
   );

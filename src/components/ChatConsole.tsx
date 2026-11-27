@@ -10,12 +10,15 @@ import { ChatComposer } from "./ChatComposer";
 import { ConsoleHeader } from "./ConsoleHeader";
 import { ConversationSidebar } from "./ConversationSidebar";
 import { MessageFeed } from "./MessageFeed";
+import { SettingsPanel } from "./SettingsPanel";
+import { SystemPromptBar } from "./SystemPromptBar";
 import { TelemetryPanel } from "./TelemetryPanel";
 
 export function ChatConsole() {
   const [draft, setDraft] = useState("");
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -40,6 +43,11 @@ export function ChatConsole() {
     activeConversation,
     activeConversationId,
     selectedModelId,
+    availableModels,
+    providersWithKey,
+    setProviderKey,
+    system,
+    setSystem,
     telemetry,
     auditLogs,
     isGenerating,
@@ -116,12 +124,23 @@ export function ChatConsole() {
         conversationCount={conversations.length}
         currentConvTelemetryCount={currentConvTelemetryCount}
         auditLogCount={auditLogs.length}
+        selectedProvider={selectedModel.provider}
+        providersWithKey={providersWithKey}
         leftDrawerOpen={leftDrawerOpen}
         rightDrawerOpen={rightDrawerOpen}
+        settingsOpen={settingsOpen}
         onOpenLeftDrawer={() => setLeftDrawerOpen(true)}
         onOpenRightDrawer={() => setRightDrawerOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         themePref={theme.preference}
         onThemeChange={theme.setPreference}
+      />
+
+      <SettingsPanel
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        providersWithKey={providersWithKey}
+        onSetProviderKey={setProviderKey}
       />
 
       {/* 본문 3단 레이아웃 */}
@@ -161,6 +180,8 @@ export function ChatConsole() {
             </div>
           </div>
 
+          <SystemPromptBar system={system} onSystemChange={setSystem} />
+
           <MessageFeed
             activeConversation={activeConversation}
             selectedModelId={selectedModelId}
@@ -180,7 +201,10 @@ export function ChatConsole() {
             onStop={session.stop}
             isGenerating={isGenerating}
             selectedModelId={selectedModelId}
+            availableModels={availableModels}
+            providersWithKey={providersWithKey}
             onModelChange={session.changeModel}
+            onOpenSettings={() => setSettingsOpen(true)}
             simulationMode={session.simulationMode}
             onSimulationModeChange={session.setSimulationMode}
             composerRef={composerRef}
