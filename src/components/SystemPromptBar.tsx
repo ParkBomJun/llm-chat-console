@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CACHE_DEMO_SYSTEM_PROMPT,
   estimatePromptTokens,
@@ -8,27 +8,40 @@ import {
 import { IconCheckCircle, IconSparkles, IconTrash, IconZap } from "./Icons";
 
 const CACHE_MIN_TOKENS = 512;
+const WIDE_VIEWPORT_PX = 640;
 
 interface SystemPromptBarProps {
   system: string;
   onSystemChange: (next: string) => void;
 }
 
-/** 시스템 프롬프트 입력 및 512토큰 프롬프트 캐시 시연 바 */
+/** 시스템 프롬프트 입력란 (380px 등 좁은 화면에서는 기본 접힘) */
 export function SystemPromptBar({
   system,
   onSystemChange,
 }: SystemPromptBarProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const manualToggleRef = useRef(false);
+
+  useEffect(() => {
+    const syncByWidth = () => {
+      if (manualToggleRef.current) return;
+      setExpanded(window.innerWidth >= WIDE_VIEWPORT_PX);
+    };
+    syncByWidth();
+    window.addEventListener("resize", syncByWidth);
+    return () => window.removeEventListener("resize", syncByWidth);
+  }, []);
+
   const approxTokens = estimatePromptTokens(system);
   const meetsCacheThreshold = approxTokens >= CACHE_MIN_TOKENS;
 
   return (
     <section
       aria-label="시스템 프롬프트 설정"
-      className="shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 sm:px-5"
+      className="shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 sm:px-5"
     >
-      <div className="mx-auto flex w-full max-w-[68ch] flex-col gap-1.5">
+      <div className="mx-auto flex w-full max-w-[68ch] flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <label
@@ -60,6 +73,7 @@ export function SystemPromptBar({
               type="button"
               onClick={() => {
                 onSystemChange(CACHE_DEMO_SYSTEM_PROMPT);
+                manualToggleRef.current = true;
                 setExpanded(true);
               }}
               className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
@@ -82,7 +96,10 @@ export function SystemPromptBar({
             <button
               type="button"
               aria-expanded={expanded}
-              onClick={() => setExpanded((prev) => !prev)}
+              onClick={() => {
+                manualToggleRef.current = true;
+                setExpanded((prev) => !prev);
+              }}
               className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] text-[var(--fg-secondary)] hover:text-[var(--fg-primary)] cursor-pointer"
             >
               {expanded ? "접기" : "펼치기"}
@@ -91,22 +108,23 @@ export function SystemPromptBar({
         </div>
 
         {expanded ? (
-          <textarea
-            id="system-prompt-input"
-            rows={2}
-            value={system}
-            onChange={(e) => onSystemChange(e.target.value)}
-            placeholder="모델에 공통으로 전달할 시스템 지침 입력 (선택)"
-            className="w-full resize-y rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs leading-relaxed text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)]"
-          />
+          <>
+            <textarea
+              id="system-prompt-input"
+              rows={system.length > 160 ? 3 : 1}
+              value={system}
+              onChange={(e) => onSystemChange(e.target.value)}
+              placeholder="모델에 공통으로 전달할 시스템 지침 입력 (선택)"
+              className="w-full resize-y rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs leading-relaxed text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)]"
+            />
+            <p className="text-[11px] leading-snug text-[var(--fg-muted)]">
+              프롬프트 캐시 안내: 시스템 프롬프트(도구 정의 포함)가{" "}
+              <strong className="font-semibold text-[var(--fg-secondary)]">
+                512토큰보다 짧으면 캐시 토큰이 0으로 나옵니다.
+              </strong>
+            </p>
+          </>
         ) : null}
-
-        <p className="text-[11px] leading-snug text-[var(--fg-muted)]">
-          프롬프트 캐시 안내: 시스템 프롬프트(도구 정의 포함)가{" "}
-          <strong className="font-semibold text-[var(--fg-secondary)]">
-            512토큰보다 짧으면 캐시 토큰이 0으로 나옵니다.
-          </strong>
-        </p>
       </div>
     </section>
   );

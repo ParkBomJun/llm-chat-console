@@ -43,6 +43,7 @@ export function ChatConsole() {
     activeConversation,
     activeConversationId,
     selectedModelId,
+    sendsFakeHistory,
     availableModels,
     providersWithKey,
     setProviderKey,
@@ -94,9 +95,10 @@ export function ChatConsole() {
   const handleToolDecision = (
     conversationId: string,
     messageId: string,
-    decision: "approved" | "rejected"
+    decision: "approved" | "rejected",
+    callId?: string
   ) => {
-    if (session.decideTool(conversationId, messageId, decision)) {
+    if (session.decideTool(conversationId, messageId, decision, callId)) {
       scrollFeedSoon(40);
     }
   };
@@ -201,10 +203,12 @@ export function ChatConsole() {
             onStop={session.stop}
             isGenerating={isGenerating}
             selectedModelId={selectedModelId}
+            sendsFakeHistory={sendsFakeHistory}
             availableModels={availableModels}
             providersWithKey={providersWithKey}
             onModelChange={session.changeModel}
             onOpenSettings={() => setSettingsOpen(true)}
+            onCreateConversation={handleCreateConversation}
             simulationMode={session.simulationMode}
             onSimulationModeChange={session.setSimulationMode}
             composerRef={composerRef}

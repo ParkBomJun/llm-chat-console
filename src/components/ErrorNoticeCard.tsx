@@ -4,21 +4,6 @@ import type { ProviderErrorCode } from "@/core";
 import type { FakeErrorData } from "@/types/console";
 import { IconAlertTriangle, IconRotateCcw } from "./Icons";
 
-interface ExtendedErrorFields {
-  errorCode?: ProviderErrorCode;
-  providerCode?: string;
-  retryable?: boolean;
-}
-
-const KNOWN_CODES: ReadonlySet<string> = new Set<ProviderErrorCode>([
-  "auth",
-  "rate_limit",
-  "overloaded",
-  "network",
-  "invalid_request",
-  "unknown",
-]);
-
 const ERROR_CATEGORY_LABEL: Record<ProviderErrorCode, string> = {
   auth: "인증·권한 오류",
   rate_limit: "요청 한도 초과",
@@ -28,9 +13,9 @@ const ERROR_CATEGORY_LABEL: Record<ProviderErrorCode, string> = {
   unknown: "미분류 오류",
 };
 
-/** code 값(6종)마다 서로 다른 조치 안내 문구 */
+/** errorCode 값(6종)마다 서로 다른 조치 안내 문구 */
 export const ERROR_GUIDANCE_BY_CODE: Record<ProviderErrorCode, string> = {
-  auth: "API 키가 유효하지 않거나 브라우저 직접 호출(CORS) 권한이 거부되었습니다. 상단 설정 패널에서 제공자 API 키를 다시 확인하거나 교체해 주세요.",
+  auth: "API 키가 유효하지 않거나 브라우저 직접 호출 권한이 거부되었습니다. 상단 설정 패널에서 제공자 API 키를 다시 확인하거나 교체해 주세요.",
   rate_limit:
     "단기간 허용된 요청 횟수 또는 토큰 한도에 도달했습니다. 잠시 대기한 뒤 다시 시도하거나 여유 있는 다른 모델로 전환해 주세요.",
   overloaded:
@@ -43,97 +28,21 @@ export const ERROR_GUIDANCE_BY_CODE: Record<ProviderErrorCode, string> = {
     "예상하지 못한 제공자 오류가 발생했습니다. 일시적인 서버 장애일 수 있으니 오류 식별자와 상세 내용을 확인한 뒤 다시 시도해 주세요.",
 };
 
-export interface ClassifiedError {
-  code: ProviderErrorCode;
-  providerCode?: string;
-  retryable: boolean;
-}
-
-/**
- * 현재 FakeErrorData(code에 providerCode ?? code 저장) 및 향후 확장 필드를 모두 지원하여
- * 정규화된 ProviderErrorCode, providerCode 배지 값, 재시도 가능 여부를 판별한다.
- */
-export function classifyErrorData(err: FakeErrorData): ClassifiedError {
-  const ext = err as FakeErrorData & ExtendedErrorFields;
-  const raw = err.code.trim();
-  const lower = raw.toLowerCase();
-
-  let code: ProviderErrorCode;
-  if (ext.errorCode && KNOWN_CODES.has(ext.errorCode)) {
-    code = ext.errorCode;
-  } else if (KNOWN_CODES.has(raw)) {
-    code = raw as ProviderErrorCode;
-  } else if (
-    lower === "authentication_error" ||
-    lower === "permission_error" ||
-    lower === "http_401" ||
-    lower === "http_403" ||
-    err.title.includes("인증")
-  ) {
-    code = "auth";
-  } else if (
-    lower === "rate_limit_error" ||
-    lower === "http_429" ||
-    err.title.includes("한도를 초과")
-  ) {
-    code = "rate_limit";
-  } else if (
-    lower === "overloaded_error" ||
-    lower === "http_529" ||
-    raw === "ERR_MOCK_STREAM_INTERRUPTED" ||
-    err.title.includes("과부하") ||
-    err.title.includes("지연 한도 초과")
-  ) {
-    code = "overloaded";
-  } else if (
-    lower === "connection_error" ||
-    lower === "stream_incomplete" ||
-    err.title.includes("연결이 끊겼")
-  ) {
-    code = "network";
-  } else if (
-    lower === "invalid_request_error" ||
-    lower === "not_found_error" ||
-    lower === "http_400" ||
-    lower === "http_404" ||
-    lower === "http_413" ||
-    lower === "http_422" ||
-    err.title.includes("요청이 거부")
-  ) {
-    code = "invalid_request";
-  } else {
-    code = "unknown";
-  }
-
-  const providerCode =
-    ext.providerCode ?? (!KNOWN_CODES.has(raw) && raw.length > 0 ? raw : undefined);
-
-  const defaultRetryable =
-    code === "rate_limit" ||
-    code === "overloaded" ||
-    code === "network" ||
-    (code === "unknown" && !/^http_4\d\d$/i.test(providerCode ?? ""));
-
-  return {
-    code,
-    providerCode,
-    retryable: ext.retryable ?? defaultRetryable,
-  };
-}
-
 interface ErrorNoticeCardProps {
   error: FakeErrorData;
   disabled?: boolean;
   onRetry: () => void;
 }
 
-/** 제공자 오류 및 시뮬레이션 오류 표시 카드 */
+/** 계약의 errorCode, providerCode, retryable 필드를 직접 사용하는 오류 안내 카드 */
 export function ErrorNoticeCard({
   error,
   disabled,
   onRetry,
 }: ErrorNoticeCardProps) {
-  const { code, providerCode, retryable } = classifyErrorData(error);
+  const code: ProviderErrorCode = error.errorCode ?? "unknown";
+  const providerCode = error.providerCode;
+  const retryable = error.retryable ?? false;
   const categoryLabel = ERROR_CATEGORY_LABEL[code];
   const guidance = ERROR_GUIDANCE_BY_CODE[code];
 

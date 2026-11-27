@@ -2,15 +2,23 @@
 
 import { useMemo, type RefObject } from "react";
 import {
-  ANTHROPIC_MODELS,
+  ALL_MODELS,
   getModelById,
-  MOCK_MODELS,
+  getProviderInfo,
   providerNeedsKey,
   type ModelInfo,
 } from "@/core";
 import type { ModelId, SimulationMode } from "@/types/console";
-import { IconCircleOff, IconKey, IconSend, IconSquare, IconWrench } from "./Icons";
-import { formatModelRateLabel } from "./telemetryFormat";
+import {
+  IconAlertTriangle,
+  IconCircleOff,
+  IconKey,
+  IconPlus,
+  IconSend,
+  IconSquare,
+  IconWrench,
+} from "./Icons";
+import { formatModelRateLabel, hasFreeTierPricing } from "./telemetryFormat";
 
 const SIMULATION_OPTIONS: ReadonlyArray<{
   value: SimulationMode;
@@ -21,11 +29,6 @@ const SIMULATION_OPTIONS: ReadonlyArray<{
   { value: "tool_restart", label: "restart_service 요청" },
   { value: "fake_error", label: "가짜 오류 발생" },
 ];
-
-const PROVIDER_TITLES: Readonly<Record<string, string>> = {
-  mock: "가상 제공자 (mock)",
-  anthropic: "Anthropic",
-};
 
 interface ProviderModelGroup {
   provider: string;
@@ -40,7 +43,7 @@ function buildProviderGroups(
   providersWithKey: readonly string[]
 ): ProviderModelGroup[] {
   const catalogMap = new Map<string, ModelInfo>();
-  for (const m of [...MOCK_MODELS, ...ANTHROPIC_MODELS, ...availableModels]) {
+  for (const m of [...ALL_MODELS, ...availableModels]) {
     if (!catalogMap.has(m.id)) {
       catalogMap.set(m.id, m);
     }
@@ -54,11 +57,12 @@ function buildProviderGroups(
   }
 
   return Array.from(byProvider.entries()).map(([provider, models]) => {
+    const info = getProviderInfo(provider);
     const needsKey = providerNeedsKey(provider);
     const hasKey = !needsKey || providersWithKey.includes(provider);
     return {
       provider,
-      title: PROVIDER_TITLES[provider] ?? provider,
+      title: info.name,
       needsKey,
       hasKey,
       models,
@@ -73,10 +77,12 @@ interface ChatComposerProps {
   onStop: () => void;
   isGenerating: boolean;
   selectedModelId: ModelId;
+  sendsFakeHistory?: boolean;
   availableModels: readonly ModelInfo[];
   providersWithKey: readonly string[];
   onModelChange: (next: ModelId) => void;
   onOpenSettings: () => void;
+  onCreateConversation?: () => void;
   simulationMode: SimulationMode;
   onSimulationModeChange: (next: SimulationMode) => void;
   composerRef: RefObject<HTMLTextAreaElement | null>;
@@ -90,10 +96,12 @@ export function ChatComposer({
   onStop,
   isGenerating,
   selectedModelId,
+  sendsFakeHistory = false,
   availableModels,
   providersWithKey,
   onModelChange,
   onOpenSettings,
+  onCreateConversation,
   simulationMode,
   onSimulationModeChange,
   composerRef,
@@ -108,10 +116,12 @@ export function ChatComposer({
   );
   const disabledGroups = groups.filter((g) => g.needsKey && !g.hasKey);
   const selectedModel = getModelById(selectedModelId);
+  const selectedProviderName = getProviderInfo(selectedModel.provider).name;
   const isMockSelected = selectedModel.provider === "mock";
+  const selectedHasFreeTier = hasFreeTierPricing(selectedModel.id);
 
   return (
-    <div className="shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5 sm:px-6 sm:py-3">
+    <div className="shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 sm:px-6 sm:py-2.5">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -119,8 +129,35 @@ export function ChatComposer({
         }}
         className="mx-auto flex w-full max-w-[68ch] flex-col gap-2"
       >
+        {/* 가짜 기록이 섞인 대화를 실제 제공자로 보낼 때의 경고 안내 */}
+        {sendsFakeHistory ? (
+          <div
+            role="status"
+            aria-label="가짜 기록 포함 안내"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-[var(--amber-ink)] bg-[var(--amber-soft)] px-2.5 py-1.5 text-xs text-[var(--fg-primary)]"
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <IconAlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--amber-ink)]" />
+              <span>
+                이 대화에는 가짜 기록이 들어 있습니다. 보내면 그 기록이{" "}
+                {selectedProviderName} 모델에게 함께 전송됩니다.
+              </span>
+            </span>
+            {onCreateConversation ? (
+              <button
+                type="button"
+                onClick={onCreateConversation}
+                className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <IconPlus className="h-3 w-3 shrink-0" />
+                <span>새 대화 시작</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* 제공자별 모델 선택 드롭다운 + 시뮬레이션 모드 */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <label
               htmlFor="model-selector"
@@ -143,11 +180,14 @@ export function ChatComposer({
                     {group.models.map((m) => {
                       const enabled = availableIds.has(m.id);
                       const rateText = formatModelRateLabel(m.pricing);
+                      const freeNote = hasFreeTierPricing(m.id)
+                        ? " · 유료 요금 기준"
+                        : "";
                       return (
                         <option key={m.id} value={m.id} disabled={!enabled}>
                           {enabled
-                            ? `${m.name} · ${m.tierLabel} (${rateText})`
-                            : `${m.name} (${rateText}) — 키 미입력으로 비활성`}
+                            ? `${m.name} · ${m.tierLabel} (${rateText}${freeNote})`
+                            : `${m.name} (${rateText}${freeNote}) — 키 미입력으로 비활성`}
                         </option>
                       );
                     })}
@@ -229,7 +269,7 @@ export function ChatComposer({
               }}
               placeholder={
                 isMockSelected
-                  ? "메시지 입력 (예: 재시작 요청, 오류 시뮬레이션)"
+                  ? "메시지 입력 (예: 상태 조회, 재시작 요청, 오류 시뮬레이션)"
                   : `${selectedModel.name}에 보낼 메시지 입력`
               }
               className="w-full resize-none rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-sm leading-snug text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)]"
@@ -261,7 +301,11 @@ export function ChatComposer({
         <p className="text-[11px] text-[var(--fg-muted)]">
           {isMockSelected
             ? "Enter 전송 · Shift+Enter 줄바꿈 · 현재 가상 제공자(mock) 모드 — 네트워크 호출 없이 동작합니다."
-            : `Enter 전송 · Shift+Enter 줄바꿈 · 현재 ${selectedModel.provider} 제공자 API로 브라우저에서 직접 요청합니다.`}
+            : `Enter 전송 · Shift+Enter 줄바꿈 · 현재 ${selectedProviderName} API로 브라우저에서 직접 요청합니다.${
+                selectedHasFreeTier
+                  ? " (무료 등급 사용 시에도 측정 비용은 유료 요금 기준으로 표시)"
+                  : ""
+              }`}
         </p>
       </form>
     </div>

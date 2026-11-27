@@ -4,28 +4,36 @@ import { getModelById } from "@/core";
 import type { ChatMessage, ModelId } from "@/types/console";
 import { ErrorNoticeCard } from "./ErrorNoticeCard";
 import {
+  IconAlertTriangle,
   IconBot,
   IconCheckCircle,
   IconLoader,
   IconUser,
   IconXOctagon,
+  IconZap,
 } from "./Icons";
 import { MessageContent } from "./MessageContent";
-import { ToolApprovalCard } from "./ToolApprovalCard";
+import { ToolApprovalCard, type ToolSkipReason } from "./ToolApprovalCard";
 
 interface MessageBubbleProps {
   msg: ChatMessage;
   selectedModelId: ModelId;
   isGenerating: boolean;
-  onToolDecision: (messageId: string, decision: "approved" | "rejected") => void;
+  skipReason?: ToolSkipReason;
+  onToolDecision: (
+    messageId: string,
+    decision: "approved" | "rejected",
+    callId?: string
+  ) => void;
   onRetry: (messageId: string, retryPrompt: string) => void;
 }
 
-/** 사용자 메시지, 감사 결과 안내, 모델 응답 말풍선 */
+/** 사용자 메시지, 감사 안내, 반복 한도 안내 카드, 모델 응답 말풍선 */
 export function MessageBubble({
   msg,
   selectedModelId,
   isGenerating,
+  skipReason = "limit",
   onToolDecision,
   onRetry,
 }: MessageBubbleProps) {
@@ -50,26 +58,35 @@ export function MessageBubble({
   }
 
   if (msg.role === "audit_notice" && msg.auditResult) {
-    const approved = msg.auditResult.decision === "approved";
+    const { resolution, toolName } = msg.auditResult;
+    const isAuto = resolution === "auto";
+    const isApproved = resolution === "approved";
+    const statusText = isAuto
+      ? "자동 실행"
+      : isApproved
+        ? "승인 실행됨"
+        : "거절 차단됨";
+
     return (
       <article
         aria-label="도구 실행 감사 결과 메시지"
         className={`rounded-md px-3.5 py-2.5 text-xs ${
-          approved
+          isAuto || isApproved
             ? "border border-solid border-[var(--teal-ink)] bg-[var(--teal-soft)]"
             : "border border-double border-[var(--danger-ink)] bg-[var(--danger-soft)]"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
           <span className="inline-flex items-center gap-1.5 text-[var(--fg-primary)]">
-            {approved ? (
+            {isAuto ? (
+              <IconZap className="h-4 w-4 shrink-0 text-[var(--teal-ink)]" />
+            ) : isApproved ? (
               <IconCheckCircle className="h-4 w-4 shrink-0 text-[var(--teal-ink)]" />
             ) : (
               <IconXOctagon className="h-4 w-4 shrink-0 text-[var(--danger-ink)]" />
             )}
             <span>
-              감사 기록 · {msg.auditResult.toolName} (
-              {approved ? "승인 실행됨" : "거절 차단됨"})
+              감사 기록 · {toolName} ({statusText})
             </span>
           </span>
           <span className="font-tabular text-[11px] text-[var(--fg-muted)]">
@@ -83,14 +100,45 @@ export function MessageBubble({
     );
   }
 
+  /* 도구 반복 한도 도달 별도 안내 카드 */
+  if (msg.loopStop) {
+    return (
+      <section
+        role="status"
+        aria-label="도구 반복 한도 안내 카드"
+        className="rounded-md border-2 border-dashed border-[var(--amber-ink)] bg-[var(--amber-soft)] p-3.5 text-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-[var(--amber-ink)]">
+            <IconAlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              도구 반복 한도 도달 ({msg.loopStop.requestCount} / 최대{" "}
+              {msg.loopStop.maxRequests}회)
+            </span>
+          </span>
+          <span className="rounded-[3px] border border-dashed border-[var(--amber-ink)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--amber-ink)]">
+            콘솔 한도 안내
+          </span>
+        </div>
+        <p className="mt-2 leading-relaxed text-[var(--fg-primary)]">
+          메시지 하나당 허용된 최대 도구 루프 횟수({msg.loopStop.maxRequests}
+          회)에 도달해 자동 반복을 멈췄습니다. 마지막 응답에서 요청된 도구는{" "}
+          <strong>실행 안 함(한도)</strong>으로 처리되었으며, 계속 진행하려면 새
+          메시지를 보내 주세요.
+        </p>
+      </section>
+    );
+  }
+
   const effectiveModelId = msg.modelId ?? selectedModelId;
   const modelInfo = getModelById(effectiveModelId);
   const isMockModel = modelInfo.provider === "mock";
+  const toolCalls = msg.toolCalls ?? [];
 
   return (
     <article
       aria-label={`${effectiveModelId} 응답 메시지`}
-      className="mr-auto w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 shadow-2xs"
+      className="mr-auto w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 shadow-2xs"
     >
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-1.5 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--fg-primary)]">
@@ -113,7 +161,6 @@ export function MessageBubble({
         </span>
       </header>
 
-      {/* 로딩 상태 디자인 */}
       {msg.isWaitingFirstToken ? (
         <div
           role="status"
@@ -131,11 +178,6 @@ export function MessageBubble({
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-xs bg-[var(--bg-subtle)]">
             <div className="h-full w-2/3 bg-[var(--accent-primary)] animate-pulse-bar" />
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--fg-muted)]">
-            {isMockModel
-              ? "컨텍스트 캐시 대조 및 스트림 슬롯 배정 중"
-              : "제공자 API 연결 및 프롬프트 캐시 확인 중"}
-          </p>
         </div>
       ) : null}
 
@@ -146,13 +188,28 @@ export function MessageBubble({
         />
       ) : null}
 
-      {msg.toolApproval ? (
-        <ToolApprovalCard
-          data={msg.toolApproval}
-          disabled={isGenerating}
-          onDecide={(decision) => onToolDecision(msg.id, decision)}
-        />
-      ) : null}
+      {toolCalls.length > 0
+        ? toolCalls.map((call) => (
+            <ToolApprovalCard
+              key={call.callId}
+              call={call}
+              disabled={isGenerating}
+              skipReason={skipReason}
+              onDecide={(decision, callId) =>
+                onToolDecision(msg.id, decision, callId)
+              }
+            />
+          ))
+        : msg.toolApproval ? (
+            <ToolApprovalCard
+              data={msg.toolApproval}
+              disabled={isGenerating}
+              skipReason={skipReason}
+              onDecide={(decision, callId) =>
+                onToolDecision(msg.id, decision, callId)
+              }
+            />
+          ) : null}
 
       {msg.fakeError ? (
         <ErrorNoticeCard

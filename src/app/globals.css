@@ -100,6 +100,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* 비밀번호 관리자 감지 없이 입력 문자를 가리기 위한 마스킹 스타일 */
+.masked-secret-input {
+  -webkit-text-security: disc;
+}
+
 @keyframes pulseBar {
   0%,
   100% {
