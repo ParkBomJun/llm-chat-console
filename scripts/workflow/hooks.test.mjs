@@ -93,6 +93,43 @@ describe("pre-commit: 개인 금지 목록", () => {
     expect(result.output.toLowerCase()).not.toContain(FORBIDDEN.toLowerCase());
   });
 
+  it("메모장으로 만든 목록(BOM, CRLF, 빈 줄, 앞뒤 공백)의 모든 항목이 걸린다", () => {
+    const { repo } = makeRepo();
+    // 첫 항목 앞에 BOM, 줄 끝은 CRLF, 항목 앞뒤에 공백과 탭, 사이에 빈 줄과 공백뿐인 줄
+    setForbidden(repo, `\uFEFF${FORBIDDEN}\r\n\r\n   \r\n  second-secret \t\r\n  # 설명\r\nthird secret\r\n`);
+
+    for (const [name, text] of [
+      ["first.txt", `a ${FORBIDDEN} b\n`],
+      ["second.txt", "x second-secret y\n"],
+      ["third.txt", "x third secret y\n"],
+    ]) {
+      const result = commitFile(repo, name, text);
+      expect(result.status, name).not.toBe(0);
+      expect(result.output).toContain(`${name}:1`);
+      git(repo, ["reset", "--quiet"]);
+    }
+    // 빈 줄이나 공백뿐인 줄이 "모든 줄"에 걸리는 패턴이 되지 않는다.
+    expect(commitFile(repo, "clean.txt", "nothing personal here\n").status).toBe(0);
+  });
+
+  it("BOM 뒤의 첫 줄이 주석이면 주석으로 읽는다", () => {
+    const { repo } = makeRepo();
+    setForbidden(repo, `\uFEFF# 개인 목록\r\n${FORBIDDEN}\r\n`);
+
+    expect(commitFile(repo, "a.txt", "# 개인 목록\n").status).toBe(0);
+    expect(commitFile(repo, "b.txt", `${FORBIDDEN}\n`).status).not.toBe(0);
+  });
+
+  it("UTF-16으로 저장한 목록은 검사할 수 없으므로 커밋을 거부하고 이유를 알린다", () => {
+    const { repo } = makeRepo();
+    setForbidden(repo, Buffer.from(`\uFEFF${FORBIDDEN}\r\n`, "utf16le"));
+
+    const result = commitFile(repo, "a.txt", "nothing personal\n");
+
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain("UTF-8로 다시 저장");
+  });
+
   it("목록의 줄은 정규식이 아니라 적은 그대로 찾는다", () => {
     const { repo } = makeRepo();
     setForbidden(repo, "C:\\Users\\gildong\n");

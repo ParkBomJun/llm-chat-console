@@ -46,7 +46,7 @@ found=0
 scan_text "$tmp/text" "$tmp/where" "$tmp" || found=1
 scan_text "$tmp/names" "$tmp/names-where" "$tmp" || found=1
 if [ "$found" -ne 0 ]; then
-  echo "거부: 위 위치에 커밋하면 안 되는 문자열이 있습니다. 지운 뒤 다시 커밋합니다." >&2
+  echo "거부: 위에 적힌 문제를 고친 뒤 다시 커밋합니다(걸린 문자열은 보여 주지 않습니다)." >&2
   failed=1
 fi
 

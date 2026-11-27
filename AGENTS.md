@@ -46,7 +46,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 4. **담당 밖 파일 수정.** 상대 담당 파일은 고치지 않고 요청 문서에 적는다.
    병합으로 들어온 변경은 예외다.
 5. **push.** 작업자는 커밋까지만 한다. `git push`, `npm run ship`,
-   `npm run sync`는 사람이 실행한다. 차단 장치(`.githooks/`)를 끄거나
+   `npm run sync`는 사람이 실행한다(`npm run where`와 `npm run doctor`는 읽기만
+   하므로 작업자도 실행할 수 있다). 차단 장치(`.githooks/`)를 끄거나
    `--no-verify`로 건너뛰지 않는다. 걸리면 멈추고 보고한다.
 
 ## 요청 문서

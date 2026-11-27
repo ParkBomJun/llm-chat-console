@@ -15,7 +15,7 @@ const short = (sha) => (sha ? sha.slice(0, 7) : "없음");
 const width = (text) =>
   [...String(text)].reduce((n, ch) => n + (ch.codePointAt(0) >= 0x1100 ? 2 : 1), 0);
 
-function table(rows) {
+export function table(rows) {
   const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => width(r[i]))));
   return rows
     .map((row) =>

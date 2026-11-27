@@ -21,12 +21,22 @@ report_hits() {
 }
 
 # prepare_forbidden <만들 파일>
-# 개인 금지 목록(.git/info/forbidden-patterns)에서 빈 줄과 # 줄, 줄 끝의 CR을 뺀다.
-# 목록이 없거나 비어 있으면 1을 돌려준다. 목록의 내용은 출력하지 않는다.
+# 개인 금지 목록(.git/info/forbidden-patterns)을 검사에 쓸 수 있게 다듬는다.
+# Windows 메모장으로 만든 파일도 받도록 맨 앞의 BOM, 줄 끝의 CR, 앞뒤 공백을
+# 떼고, 빈 줄과 #으로 시작하는 줄을 뺀다. 목록의 내용은 출력하지 않는다.
+# 돌려주는 값: 0 쓸 항목이 있다, 1 목록이 없거나 비어 있다, 2 읽을 수 없는 형식이다.
 prepare_forbidden() {
   _list=$(git rev-parse --git-path info/forbidden-patterns)
   [ -f "$_list" ] || return 1
-  tr -d '\r' < "$_list" | grep -v -e '^[[:space:]]*$' -e '^#' > "$1"
+  # UTF-16으로 저장한 파일은 글자 사이에 NUL이 끼어 어떤 항목도 걸리지 않는다.
+  # NUL을 뺐을 때 크기가 달라지면 그런 파일이다.
+  if [ "$(wc -c < "$_list")" -ne "$(tr -d '\000' < "$_list" | wc -c)" ]; then
+    return 2
+  fi
+  _bom=$(printf '\357\273\277')
+  tr -d '\r' < "$_list" |
+    LC_ALL=C sed -e "1s/^$_bom//" -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' |
+    grep -v -e '^$' -e '^#' > "$1"
   [ -s "$1" ]
 }
 
@@ -35,8 +45,16 @@ prepare_forbidden() {
 scan_text() {
   _status=0
   report_hits "$1" "$2" "API 키 형태의 문자열" -E -e "$KEY_SHAPES" || _status=1
-  if prepare_forbidden "$3/forbidden"; then
-    report_hits "$1" "$2" "개인 금지 목록에 있는 문자열" -i -F -f "$3/forbidden" || _status=1
-  fi
+  prepare_forbidden "$3/forbidden"
+  case $? in
+    0)
+      report_hits "$1" "$2" "개인 금지 목록에 있는 문자열" -i -F -f "$3/forbidden" || _status=1
+      ;;
+    2)
+      # 검사할 수 없는 목록을 두고 통과시키지 않는다.
+      echo "  개인 금지 목록을 읽을 수 없습니다. UTF-8로 다시 저장하세요 (npm run doctor로 확인)." >&2
+      _status=1
+      ;;
+  esac
   return $_status
 }

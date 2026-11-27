@@ -31,7 +31,10 @@ export function setup({ cwd = process.cwd() } = {}) {
   console.log("  - 적은 그대로의 문자열을 대소문자 구분 없이 찾습니다(정규식이 아닙니다).");
   console.log("  - 빈 줄과 #으로 시작하는 줄은 건너뜁니다.");
   console.log("  - 이 파일은 .git 안에 있어 커밋되거나 push되지 않습니다.");
+  console.log("  - 메모장으로 만들어도 됩니다. 저장할 때 인코딩은 UTF-8로 둡니다.");
   console.log("  - 이 명령과 차단 장치는 파일의 내용을 화면에 출력하지 않습니다.");
+  console.log("");
+  console.log("만든 뒤 npm run doctor로 설정과 목록이 제대로 걸리는지 확인합니다.");
   return 0;
 }
 
