@@ -518,7 +518,7 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 
 ```bash
 npm run lint
-npm test                  # vitest (core, hooks, components). 실제 API를 호출하지 않는다
+npm test                  # 제품 테스트 뒤에 작업 흐름 테스트. 실제 API를 호출하지 않는다
 npm run build
 npm run smoke:anthropic   # 수동 점검. ANTHROPIC_API_KEY로 실제 API를 호출한다
 npm run smoke:gemini      # 수동 점검. GEMINI_API_KEY로 실제 API를 호출한다

@@ -19,6 +19,8 @@
 
 ## 처음 한 번: 클론마다 설정
 
+Node.js는 22.15 이상(22.x), 24.x, 또는 26 이상이어야 한다(`package.json`의 `engines`). 테스트 환경인 jsdom 31(에 든 undici)이 Node 22.15에서 생긴 `zlib`의 zstd 기능(`createZstdDecompress`)을 써서, 22.12 같은 이전 버전에서는 화면·훅 테스트가 오류를 낼 수 있다.
+
 ```
 npm install
 npm run setup
@@ -63,6 +65,10 @@ npm run setup
 | `npm run doctor` | hooks 경로, 훅 파일의 줄 끝, 작성자 이메일, 개인 금지 목록(유효한 줄 수, 항목이 실제로 걸리는지)을 표로 점검. 목록의 내용은 출력하지 않는다 | 멈추지 않는다. 문제가 있으면 종료 코드가 1이다 |
 
 - 멈출 때는 이유와 다음에 할 일을 함께 보여 준다.
+- `npm test`는 제품 테스트를 먼저 돌리고, 끝난 뒤 작업 흐름 테스트
+  (`scripts/workflow`)를 따로 돌린다. 뒤쪽은 임시 git 저장소를 만들어 보므로
+  Windows에서 1~2분 걸릴 수 있다. 따로 돌리려면 `npm run test:product`,
+  `npm run test:workflow`를 쓴다.
 - `npm run where`는 **그 클론에 있는 커밋만** 안다. 상대 클론에만 있고 올리지
   않은 커밋은 보이지 않으니 양쪽에서 실행한다.
 - `npm run sync`가 충돌로 멈추면 충돌한 파일을 정리해 `git add`, `git commit`
