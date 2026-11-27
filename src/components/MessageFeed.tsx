@@ -52,7 +52,7 @@ interface MessageFeedProps {
   onRetry: (messageId: string, retryPrompt: string) => void;
 }
 
-/** 메시지 피드 */
+/** 메시지 피드 (4px 배수 여백 및 통일된 구획 간격 gap-4) */
 export function MessageFeed({
   activeConversation,
   selectedModelId,
@@ -71,21 +71,21 @@ export function MessageFeed({
       role="log"
       aria-live="polite"
       aria-label="대화 메시지 목록"
-      className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6"
+      className="min-h-0 flex-1 overflow-y-auto p-4 sm:px-6"
     >
-      <div className="mx-auto flex w-full max-w-[68ch] flex-col gap-3">
+      <div className="mx-auto flex w-full max-w-[68ch] flex-col gap-4">
         {!activeConversation ? (
           <section
             aria-label="빈 대화 상태"
-            className="my-8 rounded-md border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6 text-center"
+            className="my-8 rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] p-6 text-center"
           >
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
               <IconMessage className="h-5 w-5 text-[var(--accent-primary)]" />
             </div>
             <h2 className="mt-3 text-base font-bold text-[var(--fg-primary)]">
               열려 있는 대화가 없습니다
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--fg-secondary)]">
+            <p className="mt-2 text-xs leading-relaxed text-[var(--fg-secondary)]">
               새 대화를 만들어 모델 응답과 도구 실행 루프를 확인하거나, 초기 예시
               대화 3개를 다시 불러올 수 있습니다.
             </p>
@@ -93,7 +93,7 @@ export function MessageFeed({
               <button
                 type="button"
                 onClick={onCreateConversation}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-md bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] cursor-pointer"
               >
                 <IconPlus className="h-4 w-4 shrink-0" />
                 <span>새 대화 시작하기</span>
@@ -101,7 +101,7 @@ export function MessageFeed({
               <button
                 type="button"
                 onClick={onRestoreDefaults}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-panel)] px-3.5 py-2 text-xs font-semibold text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-md border border-[var(--border-card)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-semibold text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
                 <IconRotateCcw className="h-4 w-4 shrink-0" />
                 <span>기본 가짜 대화 3개 복원</span>
@@ -111,7 +111,7 @@ export function MessageFeed({
         ) : messages.length === 0 ? (
           <section
             aria-label="새 대화 시작 안내"
-            className="my-4 rounded-md border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-5"
+            className="my-4 rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] p-4"
           >
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--fg-primary)]">
               <IconSparkles className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -121,14 +121,14 @@ export function MessageFeed({
               아래 입력창에 질문을 입력하거나 빠른 시나리오 버튼으로 자동 실행
               조회 도구, 승인 카드, 오류 상태를 바로 확인해 보세요.
             </p>
-            <div className="mt-3.5 grid grid-cols-1 gap-2">
+            <div className="mt-4 grid grid-cols-1 gap-2">
               {STARTER_PROMPTS.map((item) => (
                 <button
                   key={item.label}
                   type="button"
                   disabled={isGenerating}
                   onClick={() => onSendPrompt(item.prompt, item.mode)}
-                  className="flex flex-col items-start gap-0.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-2.5 text-left hover:border-[var(--border-strong)] cursor-pointer"
+                  className="flex flex-col items-start gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-2 text-left hover:border-[var(--border-card)] cursor-pointer"
                 >
                   <span className="text-xs font-semibold text-[var(--fg-primary)]">
                     {item.label}

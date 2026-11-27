@@ -6,6 +6,7 @@ import { GEMINI_MODELS, MOCK_MODELS } from "@/core";
 import { ChatComposer } from "./ChatComposer";
 import { SettingsPanel } from "./SettingsPanel";
 import { SystemPromptBar } from "./SystemPromptBar";
+import { ThemeSwitcher } from "./ThemeSwitcher";
 
 afterEach(() => {
   cleanup();
@@ -72,8 +73,17 @@ describe("설정 패널 (Anthropic·Gemini 키 및 비밀번호 관리자 비감
   });
 });
 
-describe("제공자별 모델 선택·100만 토큰당 단가·가짜 기록 안내", () => {
-  it("Mock·Anthropic·Gemini 묶음과 MTok 단가, 무료 등급의 유료 요금 기준, 가짜 기록 경고를 표시한다", () => {
+describe("제공자별 모델 선택·단일 아이콘 테마 버튼·가짜 기록 안내", () => {
+  it("단일 아이콘 테마 버튼으로 모드를 순환한다", () => {
+    const onChange = vi.fn();
+    render(<ThemeSwitcher preference="light" onChange={onChange} />);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.length).toBe(1);
+    fireEvent.click(buttons[0]);
+    expect(onChange).toHaveBeenCalledWith("system");
+  });
+
+  it("통합 도구줄에 모델 선택과 MTok 단가, 무료 등급 표시, 가짜 기록 경고를 렌더링한다", () => {
     const onNewConv = vi.fn();
     render(
       <ChatComposer
@@ -121,27 +131,33 @@ describe("제공자별 모델 선택·100만 토큰당 단가·가짜 기록 안
   });
 });
 
-describe("시스템 프롬프트 반응형 접힘", () => {
-  it("380px 너비에서는 기본으로 접혀 있고 펼치면 512토큰 안내가 보인다", () => {
-    const prevWidth = window.innerWidth;
-    Object.defineProperty(window, "innerWidth", {
-      configurable: true,
-      writable: true,
-      value: 380,
+describe("시스템 프롬프트 기본 접힘 및 펼침 안내", () => {
+  it("모든 폭에서 기본 접힌 한 줄로 시작하고 펼쳤을 때만 안내문과 예시 버튼이 보인다", () => {
+    let current = "";
+    const onChange = vi.fn((next: string) => {
+      current = next;
     });
 
-    render(<SystemPromptBar system="" onSystemChange={() => {}} />);
-    expect(screen.queryByLabelText("시스템 프롬프트")).toBeNull();
+    const { rerender } = render(
+      <SystemPromptBar system={current} onSystemChange={onChange} />
+    );
+
+    expect(screen.queryByLabelText("공통 시스템 지침 입력")).toBeNull();
+    expect(
+      screen.queryByText(/512토큰보다 짧으면 캐시 토큰이 0으로 나옵니다/)
+    ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "펼치기" }));
     expect(
       screen.getByText(/512토큰보다 짧으면 캐시 토큰이 0으로 나옵니다/)
     ).toBeTruthy();
 
-    Object.defineProperty(window, "innerWidth", {
-      configurable: true,
-      writable: true,
-      value: prevWidth,
-    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "캐시 시연용 긴 예시 채우기" })
+    );
+    expect(current.length).toBeGreaterThan(1200);
+
+    rerender(<SystemPromptBar system={current} onSystemChange={onChange} />);
+    expect(screen.getByText(/캐시 길이 충족/)).toBeTruthy();
   });
 });

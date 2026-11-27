@@ -71,36 +71,34 @@ function ProviderKeyRow({
     <div
       role="group"
       aria-label={`${provider.name} 키 설정`}
-      className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5"
+      className="rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-sm font-bold text-[var(--fg-primary)]">
               {provider.name}
             </span>
-            <span className="rounded-[3px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--fg-secondary)]">
-              {currency}
-            </span>
+            <span className="text-[var(--fg-muted)]">· {currency}</span>
             {hasFreeTierModel ? (
-              <span className="rounded-[3px] border border-[var(--amber-ink)] bg-[var(--amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber-ink)]">
-                무료 등급 모델도 측정은 유료 요금 기준
+              <span className="font-medium text-[var(--amber-ink)]">
+                · 무료 등급 모델도 측정은 유료 요금 기준
               </span>
             ) : null}
           </div>
-          <p className="mt-0.5 text-[11px] text-[var(--fg-muted)]">
+          <p className="mt-1 text-xs text-[var(--fg-muted)]">
             연동 모델: {models.map((m) => m.name).join(", ")}
           </p>
-          <p className="text-[11px] text-[var(--fg-muted)]">{hint}</p>
+          <p className="text-xs text-[var(--fg-muted)]">{hint}</p>
         </div>
 
         {hasKey ? (
-          <span className="inline-flex items-center gap-1 rounded-[4px] border border-solid border-[var(--teal-ink)] bg-[var(--teal-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--teal-ink)]">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--teal-ink)]">
             <IconCheckCircle className="h-3.5 w-3.5 shrink-0" />
             키 등록됨 (메모리 보관)
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-[4px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel)] px-2 py-0.5 text-xs text-[var(--fg-muted)]">
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)]">
             <IconCircleOff className="h-3.5 w-3.5 shrink-0" />
             미등록 · 모델 비활성
           </span>
@@ -117,7 +115,7 @@ function ProviderKeyRow({
         </label>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1 min-w-0">
+          <div className="relative min-w-0 flex-1">
             <input
               ref={inputRef}
               id={`provider-key-${provider.id}`}
@@ -138,18 +136,18 @@ function ProviderKeyRow({
                   ? "•••••••••••• (새 키 입력 시 교체)"
                   : "API 키 입력 (기본 가림 표시)"
               }
-              className={`w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] ${
+              className={`w-full rounded-md border border-[var(--border-card)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] ${
                 revealed ? "" : "masked-secret-input"
               }`}
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               aria-pressed={revealed}
               onClick={() => setRevealed((prev) => !prev)}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)] cursor-pointer"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-card)] cursor-pointer"
             >
               {revealed ? (
                 <>
@@ -168,7 +166,7 @@ function ProviderKeyRow({
               type="button"
               disabled={!hasDraft}
               onClick={handleApply}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
               <IconKey className="h-3.5 w-3.5 shrink-0" />
               <span>키 적용</span>
@@ -178,7 +176,7 @@ function ProviderKeyRow({
               type="button"
               disabled={!hasKey && !hasDraft}
               onClick={handleClear}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
               <IconTrash className="h-3.5 w-3.5 shrink-0" />
               <span>지우기</span>
@@ -190,7 +188,7 @@ function ProviderKeyRow({
   );
 }
 
-/** 제공자별 API 키 설정 패널 (메모리 전용 보관, 비밀번호 관리자 비감지 구조) */
+/** 제공자별 API 키 설정 패널 (메모리 전용 보관, 4px 배수 여백) */
 export function SettingsPanel({
   open,
   onClose,
@@ -215,14 +213,14 @@ export function SettingsPanel({
       role="dialog"
       aria-modal="true"
       aria-label="제공자 API 키 설정 패널"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
     >
       <div
         className="fixed inset-0 bg-black/55"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-md border-2 border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--fg-primary)] shadow-2xl">
+      <div className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-[var(--border-card)] bg-[var(--bg-panel)] text-[var(--fg-primary)] shadow-2xl">
         <header className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3">
           <div className="flex items-center gap-2">
             <IconKey className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -232,18 +230,18 @@ export function SettingsPanel({
             type="button"
             onClick={onClose}
             aria-label="설정 패널 닫기"
-            className="inline-flex items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-1.5 text-[var(--fg-primary)] hover:border-[var(--border-strong)] cursor-pointer"
+            className="inline-flex items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-2 text-[var(--fg-primary)] hover:border-[var(--border-card)] cursor-pointer"
           >
             <IconX className="h-4 w-4" />
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
           <div
             role="note"
-            className="rounded-md border border-dashed border-[var(--amber-ink)] bg-[var(--amber-soft)] p-3 text-xs leading-relaxed text-[var(--fg-primary)]"
+            className="rounded-md border border-[var(--border-card)] bg-[var(--amber-soft)] p-3 text-xs leading-relaxed text-[var(--fg-primary)]"
           >
-            <div className="flex items-center gap-1.5 font-semibold text-[var(--amber-ink)]">
+            <div className="flex items-center gap-2 font-semibold text-[var(--amber-ink)]">
               <IconShieldAlert className="h-4 w-4 shrink-0" />
               <span>메모리 전용 보관 안내</span>
             </div>
@@ -260,11 +258,14 @@ export function SettingsPanel({
                 <span className="font-bold text-[var(--fg-primary)]">
                   가상 제공자 (mock)
                 </span>
-                <p className="mt-0.5 text-[11px] text-[var(--fg-muted)]">
-                  연동 모델: {MOCK_MODELS.map((m) => m.name).join(", ")}
+                <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                  연동 모델:{" "}
+                  <span className="font-mono">
+                    {MOCK_MODELS.map((m) => m.name).join(", ")}
+                  </span>
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-[4px] border border-solid border-[var(--teal-ink)] bg-[var(--teal-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--teal-ink)]">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--teal-ink)]">
                 <IconCheckCircle className="h-3.5 w-3.5 shrink-0" />
                 상시 활성 (API 키 불필요)
               </span>
@@ -281,11 +282,11 @@ export function SettingsPanel({
           ))}
         </div>
 
-        <footer className="flex items-center justify-end border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5">
+        <footer className="flex items-center justify-end border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-panel)] px-3.5 py-1.5 text-xs font-semibold text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="rounded-md border border-[var(--border-card)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
           >
             닫기
           </button>
