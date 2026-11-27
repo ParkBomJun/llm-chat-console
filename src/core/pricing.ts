@@ -1,8 +1,22 @@
-import type { ModelPricing, TokenUsage } from "./types";
+import type { ModelPricing, TokenRates, TokenUsage } from "./types";
 
 /** 1,000토큰 단위 사용량 × 1,000토큰당 단가. */
 function term(tokens: number, perMTok: number): number {
   return (tokens / 1000) * (perMTok / 1000);
+}
+
+/** 캐시 여부와 무관한 전체 입력 토큰 수 */
+export function totalInputTokens(usage: TokenUsage): number {
+  return usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
+}
+
+/** 이 요청에 적용할 단가. 긴 프롬프트 단가가 있으면 전체 입력 길이로 고른다. */
+export function ratesFor(pricing: ModelPricing, usage: TokenUsage): TokenRates {
+  const { longPrompt } = pricing;
+  if (longPrompt && totalInputTokens(usage) > longPrompt.thresholdInputTokens) {
+    return longPrompt;
+  }
+  return pricing;
 }
 
 /**
@@ -14,15 +28,11 @@ function term(tokens: number, perMTok: number): number {
  * 반올림 경계에서 표시값이 달라진다.
  */
 export function computeCost(pricing: ModelPricing, usage: TokenUsage): number {
+  const rates = ratesFor(pricing, usage);
   return (
-    term(usage.inputTokens, pricing.inputPerMTok) +
-    term(usage.cacheReadTokens, pricing.cacheReadPerMTok) +
-    term(usage.cacheWriteTokens, pricing.cacheWritePerMTok) +
-    term(usage.outputTokens, pricing.outputPerMTok)
+    term(usage.inputTokens, rates.inputPerMTok) +
+    term(usage.cacheReadTokens, rates.cacheReadPerMTok) +
+    term(usage.cacheWriteTokens, rates.cacheWritePerMTok) +
+    term(usage.outputTokens, rates.outputPerMTok)
   );
-}
-
-/** 캐시 여부와 무관한 전체 입력 토큰 수 */
-export function totalInputTokens(usage: TokenUsage): number {
-  return usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
 }

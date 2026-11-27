@@ -87,7 +87,8 @@ export function applyProviderEvent(
           isWaitingFirstToken: false,
           isStreaming: false,
           fakeError: {
-            code: event.error.code,
+            // 화면에는 제공자가 준 원래 식별자를 먼저 보여 준다.
+            code: event.error.providerCode ?? event.error.code,
             title: event.error.message,
             detail: event.error.detail ?? "",
             retryPrompt: context.retryPrompt ?? "",

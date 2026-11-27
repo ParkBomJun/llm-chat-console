@@ -59,11 +59,22 @@ export interface TelemetryEntry {
   sequence: number;
   timestamp: string;
   modelId: ModelId;
+  /** 전체 입력 토큰 (새 입력 + 캐시 읽기 + 캐시 쓰기) */
   inputTokens: number;
   outputTokens: number;
+  /** 캐시에서 읽은 입력 토큰 */
+  cacheReadTokens: number;
+  /** 캐시에 새로 쓴 입력 토큰 */
+  cacheWriteTokens: number;
+  /** 캐시에서 읽은 토큰이 있으면 true */
   cacheReused: boolean;
-  /** 합성 연산 단위(CU)로 표기한 가상 비용 */
+  /**
+   * 비용. 단위는 currency를 따른다. 이름은 mock 시절 그대로지만 CU만 담지 않는다.
+   * CU는 소수 둘째 자리, 그 밖의 통화는 소수 여섯째 자리까지 담는다.
+   */
   costCu: number;
+  /** costCu의 단위 (예: "CU", "USD") */
+  currency: string;
   ttftMs: number;
   outcome: "ok" | "error";
 }

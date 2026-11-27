@@ -33,7 +33,7 @@ describe("mock 어댑터: 정상 응답", () => {
     expect(text).toContain("maxOutputTokens: 4096");
   });
 
-  it("첫 글자 전에 모델별 시간만큼, 이후 글자마다 14ms씩 기다린다", async () => {
+  it("첫 글자 전에 모델별 시간만큼, 이후 글자 사이마다 14ms씩 기다린다", async () => {
     const { events, delays } = await collect(makeRequest("안녕하세요"), {
       scenario: "code_reply",
     });
@@ -41,7 +41,7 @@ describe("mock 어댑터: 정상 응답", () => {
 
     expect(delays[0]).toBe(520);
     expect(delays.slice(1)).toEqual(
-      Array.from({ length: deltaCount }, () => MOCK_CHAR_INTERVAL_MS)
+      Array.from({ length: deltaCount - 1 }, () => MOCK_CHAR_INTERVAL_MS)
     );
   });
 

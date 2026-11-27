@@ -38,7 +38,8 @@ describe("mock 어댑터: 오류", () => {
     const [failure] = only(events, "error");
 
     expect(failure.elapsedMs).toBe(MOCK_ERROR_DELAY_MS);
-    expect(failure.error.code).toBe("ERR_MOCK_STREAM_INTERRUPTED");
+    expect(failure.error.code).toBe("overloaded");
+    expect(failure.error.providerCode).toBe("ERR_MOCK_STREAM_INTERRUPTED");
     expect(failure.error.message).toBe("가상 스트림 슬롯 응답 지연 한도 초과");
     expect(failure.error.detail).toContain("model-c");
     expect(failure.error.retryable).toBe(true);

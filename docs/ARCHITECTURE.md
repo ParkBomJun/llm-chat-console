@@ -1,7 +1,7 @@
 # 구조와 규칙
 
-가짜 데이터로만 도는 다중 LLM 채팅 콘솔이다. 실제 API를 붙이기 전에, 제공자와
-화면 사이의 경계를 먼저 고정해 둔다. 화면은 제공자가 누구인지 모르고
+다중 LLM 채팅 콘솔이다. 키가 없으면 가짜 제공자(mock)로 돌고, 키가 있으면
+Anthropic 모델을 브라우저에서 직접 호출한다. 화면은 제공자가 누구인지 모르고
 **어댑터 계약**만 본다.
 
 ## 폴더와 담당
@@ -10,25 +10,24 @@
 | --- | --- | --- |
 | `src/core/**` | 계약, 모델 정보, 비용 계산, 도구 정의, 제공자 어댑터. React와 무관 | Claude |
 | `src/core/types.ts` | 어댑터 계약 | Claude만 수정 |
-| `src/components/**` | 화면 컴포넌트 | 다른 작업자 |
-| `src/app/**` | Next.js 라우트, 레이아웃, 전역 스타일 | 다른 작업자 |
-| `src/hooks/**` | core의 이벤트를 React 상태로 옮기는 접합부 | 미정 (아래 참고) |
-| `src/types/console.ts` | 화면 상태 타입 | 미정 (아래 참고) |
-| `src/mock/**` | 초기 화면용 가짜 대화와 측정 데이터 | 미정 (아래 참고) |
+| `src/hooks/**` | core의 이벤트를 React 상태로 옮기는 접합부 | Claude |
+| `src/types/**` | 화면 상태 타입 | Claude |
+| `src/mock/**` | 초기 화면용 가짜 대화와 측정 데이터 | Claude |
+| `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | Claude |
+| 나머지 `src/components/**` | 화면 컴포넌트 | 화면 작업자 |
+| `src/app/**` | Next.js 라우트, 레이아웃, 전역 스타일 | 화면 작업자 |
 
 규칙
 
 1. `src/core/**`는 `react`, `next`, DOM, `@/components`, `@/hooks`, `@/app`을
    가져오지 않는다. core 안에서는 상대 경로로만 가져온다.
 2. 화면 쪽은 core를 `@/core`로만 가져온다. `@/core/providers/...` 같은 내부
-   경로에 직접 기대지 않는다.
-3. 계약(`src/core/types.ts`)을 바꿔야 하면 화면 작업자가 직접 고치지 않고
-   필요한 변경을 요청한다. 계약이 바뀌면 이 문서와 테스트도 같은 커밋에서 고친다.
+   경로에 직접 기대지 않는다(테스트 도구는 예외).
+3. 상대 담당 파일은 직접 고치지 않는다. Claude가 화면 쪽에 필요한 변경은
+   `docs/ui-requests.md`에 적고, 화면 작업자가 계약이나 훅에 필요한 변경은
+   Claude에게 요청한다. 계약이 바뀌면 이 문서와 테스트도 같은 커밋에서 고친다.
 4. 소스 파일 하나는 300줄을 넘기지 않는다.
-5. 실제 통화 단가나 키를 저장소에 넣지 않는다.
-
-`src/hooks`, `src/types`, `src/mock`은 양쪽이 모두 닿는 곳이라 담당이 정해지지
-않았다. 정해지기 전까지는 고치기 전에 서로 알린다.
+5. 키를 저장소(코드, 문서, 테스트 출력, 커밋)에 넣지 않는다.
 
 ## 어댑터 계약
 
@@ -46,37 +45,58 @@ interface ProviderAdapter {
 | 항목 | 뜻 |
 | --- | --- |
 | `model` | `ModelInfo.id` |
+| `system` | 시스템 프롬프트(선택). 제공자가 지원하면 캐시 대상으로 지정한다 |
 | `messages` | 시간순 대화 기록. 마지막이 이번에 답할 사용자 메시지 |
 | `tools` | 도구 정의 목록 (`name`, `description`, `inputSchema`, `requiresApproval`) |
+| `maxOutputTokens` | 이번 응답의 출력 토큰 상한 |
 | `signal` | 중단 신호 |
+
+메시지(`ProviderMessage`)의 `content`는 문자열이거나 조각 배열이다.
+
+| 조각 | 들어가는 곳 | 내용 |
+| --- | --- | --- |
+| `text` | user, assistant | `text` |
+| `tool_call` | assistant | `call` (`id`, `name`, `input`) |
+| `tool_result` | user | `callId`, `content`, `isError` |
+
+도구 호출이 있는 assistant 메시지 다음에는 그 호출들의 결과를 모두 담은 user
+메시지가 와야 한다.
 
 이벤트(`ProviderEvent`)
 
 | `type` | 내용 | 뜻 |
 | --- | --- | --- |
-| `first_token` | `ttftMs` | 첫 글자 도착 |
+| `first_token` | `ttftMs` | 첫 응답 조각 도착 |
 | `text_delta` | `text` | 글자 조각 |
 | `tool_call` | `call` (`id`, `name`, `input`) | 도구 호출 요청 |
 | `usage` | `usage` (입력, 출력, 캐시 읽기, 캐시 쓰기 토큰) | 사용량 |
-| `done` | `stopReason` (`end_turn`, `tool_use`, `aborted`) | 종료 |
-| `error` | `error` (`code`, `message`, `detail`, `retryable`), `elapsedMs` | 오류 |
+| `done` | `stopReason` (`end_turn`, `tool_use`, `max_tokens`, `aborted`, `other`) | 종료 |
+| `error` | `error` (`code`, `providerCode`, `message`, `detail`, `retryable`), `elapsedMs` | 오류 |
+
+`error.code`는 `auth`, `rate_limit`, `overloaded`, `network`, `invalid_request`,
+`unknown` 중 하나다. 분기에는 `code`를 쓰고, `providerCode`는 제공자가 준 원래
+식별자로 표시와 진단에만 쓴다.
 
 순서 규칙
 
-1. `first_token`은 최대 한 번이며 `text_delta`, `tool_call`보다 먼저 온다.
+1. `first_token`은 최대 한 번이며, 첫 응답 조각(`text_delta` 또는 `tool_call`)
+   바로 앞에 온다. 글자 없이 도구 호출만 오는 응답에서도 한 번 나온다.
+   응답 조각이 하나도 없으면 나오지 않는다.
 2. `usage`는 최대 한 번이며, 오면 종료 이벤트 바로 앞에 온다.
 3. 스트림은 `done` 또는 `error` 중 정확히 하나로 끝난다.
 4. 중단되면 `done`(`aborted`)으로 끝난다. 이때 `usage`는 없을 수 있다.
-5. 첫 글자 전에 실패하면 `first_token` 없이 `error`가 올 수 있다.
+5. 첫 응답 조각 전에 실패하면 `first_token` 없이 `error`가 올 수 있다.
 6. 어댑터는 예외를 던지지 않는다. 실패는 `error` 이벤트로 알린다.
+7. 키 같은 비밀값은 어떤 이벤트에도 넣지 않는다.
 
 그 밖의 약속
 
 - `TokenUsage`의 네 항목은 서로 겹치지 않는다. 전체 입력은
   `inputTokens + cacheReadTokens + cacheWriteTokens`다. 제공자가 다르게 집계하면
   어댑터가 맞춘다.
-- 단가는 100만 토큰당 값이다(`ModelPricing`). `computeCost`는 반올림하지 않은
-  값을 돌려주고, 표시 자릿수는 화면이 정한다.
+- 단가는 100만 토큰당 값이다(`ModelPricing`). 프롬프트가 긴 요청에 다른 단가가
+  붙는 모델은 `longPrompt`에 적는다. `computeCost`는 반올림하지 않은 값을
+  돌려주고, 표시 자릿수는 화면이 정한다.
 - 어댑터는 도구를 실행하지 않는다. `tool_call`로 요청만 내보내고, 승인과 실행은
   어댑터 밖에서 한다. `requiresApproval`이 true인 도구는 승인 없이 실행하지 않는다.
 
@@ -85,10 +105,12 @@ interface ProviderAdapter {
 | 파일 | 내용 |
 | --- | --- |
 | `types.ts` | 계약 |
-| `models.ts` | 모델 목록과 `getModelById` |
-| `pricing.ts` | `computeCost`, `totalInputTokens` |
+| `models.ts` | 모델 목록, `getAvailableModels`, `getModelById` |
+| `pricing.ts` | `computeCost`, `ratesFor`, `totalInputTokens` |
+| `messages.ts` | `messageText` |
 | `tools.ts` | 도구 정의 (`restart_service`) |
 | `providers/mock.ts` | 키 없이 도는 가짜 제공자 |
+| `providers/anthropic*.ts` | Anthropic 어댑터 (요청 변환, 스트림 처리, 오류 변환) |
 | `index.ts` | 화면 쪽에 내보내는 공개 창구 |
 
 mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로 흘려보낸다.
@@ -96,12 +118,77 @@ mock 어댑터는 네트워크를 쓰지 않고 정해진 대본을 타이머로
 `seed`는 재기동 대상 번호와 캐시 재사용 여부를 정한다. 같은 요청과 같은
 `seed`면 같은 이벤트가 나온다.
 
+## Anthropic 어댑터
+
+`createAnthropicAdapter({ apiKey })`로 만든다. 공식 TypeScript SDK
+(`@anthropic-ai/sdk`)로 Messages API를 스트리밍 호출하며, 서버 없이 브라우저에서
+직접 보낸다.
+
+- **브라우저 직접 호출**: SDK에 `dangerouslyAllowBrowser: true`를 주면
+  `anthropic-dangerous-direct-browser-access: true` 헤더가 붙고, API는 이 헤더가
+  있을 때만 브라우저의 교차 출처 요청을 받는다. 키가 브라우저에 노출되므로
+  사용자가 자기 키를 직접 넣는 용도로만 쓴다. 공식 문서는 자체 백엔드를 거치는
+  방식을 권한다. 데이터 미보관(ZDR) 설정 등이 있는 조직은 이 헤더가 있어도
+  401(`CORS requests are not allowed for this Organization`)을 받는다.
+- **키**: 어댑터를 만들 때 인자로만 받는다. core는 키를 저장하거나 기록하지
+  않고, 오류 설명에 키가 섞여 오면 가린다.
+- **스트리밍**: `message_start` → 내용 블록(`content_block_start`,
+  `content_block_delta`, `content_block_stop`) → `message_delta` →
+  `message_stop` 순서다. `text_delta`는 글자 조각으로, `tool_use` 블록은 입력
+  JSON 조각(`input_json_delta`)을 모아 블록이 닫힐 때 `tool_call` 하나로 내보낸다.
+  생각 블록(`thinking`)은 내보내지 않으며, 첫 글자 시점은 보이는 첫 조각으로 잰다.
+- **사용량**: `input_tokens` → `inputTokens`, `cache_read_input_tokens` →
+  `cacheReadTokens`, `cache_creation_input_tokens` → `cacheWriteTokens`,
+  `output_tokens` → `outputTokens`. API의 `input_tokens`는 마지막 캐시 지점 뒤의
+  입력만 세므로 세 입력 항목이 원래 겹치지 않는다. `message_delta`의 사용량은
+  누적값이라 더하지 않고 덮어쓴다.
+- **프롬프트 캐시**: `system`이 있으면 그 블록에
+  `cache_control: { type: "ephemeral" }`(5분)을 붙인다. 렌더 순서가
+  tools → system → messages라 도구 정의와 시스템 프롬프트가 함께 캐시된다.
+  최소 길이(여기 등록한 모델은 512토큰)보다 짧으면 오류 없이 캐시되지 않고
+  캐시 토큰이 0으로 나온다.
+- **종료 사유**: `end_turn`, `tool_use`, `max_tokens`는 그대로, 나머지
+  (`stop_sequence`, `pause_turn`, `refusal`, `model_context_window_exceeded`)는
+  `other`로 바꾼다. `max_tokens`로 잘려 입력 JSON이 깨진 도구 호출은 버린다.
+- **오류**: 아래 표대로 바꾼다. 스트림 도중 오는 `error` 이벤트는 상태 코드가
+  없으므로 본문의 `error.type`으로 분류한다. 자동 재시도는 끈다(`maxRetries: 0`).
+  측정 패널이 요청 한 건을 한 행으로 보여 주기 때문이다.
+
+| 상태 코드 / 오류 유형 | `code` | 다시 시도 |
+| --- | --- | --- |
+| 401 `authentication_error`, 403 `permission_error` | `auth` | 아니오 |
+| 429 `rate_limit_error` | `rate_limit` | 예 |
+| 529 `overloaded_error` | `overloaded` | 예 |
+| 400 `invalid_request_error`, 404 `not_found_error`, 413, 422 | `invalid_request` | 아니오 |
+| 연결 실패, 응답 도중 끊김, `message_stop` 없이 닫힘 | `network` | 예 |
+| 그 밖 (402, 409, 500, 504 등) | `unknown` | 500 이상만 예 |
+
+아직 하지 않는 것: 도구 실행 루프, 생각 블록 보존, 거절 시 다른 모델로 넘기는
+서버 측 대체(`fallbacks`), 1시간 캐시, 대화 기록 캐시 지점.
+
+확인한 공식 문서 (2026-11-27)
+
+| 내용 | 주소 |
+| --- | --- |
+| 브라우저 직접 호출 헤더와 제한 | https://platform.claude.com/docs/en/manage-claude/authentication#browser-based-applications |
+| 스트리밍 이벤트 형식과 예시 | https://platform.claude.com/docs/en/build-with-claude/streaming |
+| 캐시 지정 방법, 사용량 필드, 최소 길이 | https://platform.claude.com/docs/en/build-with-claude/prompt-caching |
+| 오류 상태 코드와 유형 | https://platform.claude.com/docs/en/api/errors |
+| 종료 사유 | https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons |
+| 모델 ID | https://platform.claude.com/docs/en/about-claude/models/overview |
+| 단가 | https://platform.claude.com/docs/en/about-claude/pricing |
+| SDK의 브라우저 지원 설정 | https://github.com/anthropics/anthropic-sdk-typescript |
+
+SDK 1.x는 API 키를 `Authorization: Bearer` 헤더로 보낸다(설치된 1.14.0에서
+확인). 인증 헤더는 SDK에 맡기고 직접 만들지 않는다.
+
 ## 화면 쪽 흐름
 
 ```
 ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
      │                         ├─ useTelemetry       요청별 측정
      │                         ├─ useAuditLog        도구 감사 로그
+     │                         ├─ useProviderAccess  키, 시스템 프롬프트, 어댑터 선택
      │                         └─ useProviderStream  어댑터 실행, 중단
      └─ onProviderEvent로 어댑터 이벤트를 구독 (스크롤 따라가기)
 ```
@@ -110,6 +197,11 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
   신호를 abort하고 그 뒤에 온 이벤트는 버린다.
 - `useChatSession`이 이벤트를 받아 대화와 측정 상태에 반영한다. 이벤트를 대화
   목록에 반영하는 규칙은 `conversationUpdates.ts`의 순수 함수에 모여 있다.
+- `useProviderAccess`가 키를 React 상태로만 들고 있는다. `localStorage` 같은
+  저장소에 쓰지 않으며 새로 고치면 사라진다. 모델의 제공자가 `mock`이면 mock
+  어댑터를, `anthropic`이고 키가 있으면 Anthropic 어댑터를 만든다.
+- 스트리밍 도중 대화를 전환하거나 새로 만들면 스트림을 끊고, 채우던 말풍선을
+  중단 상태로 마무리한다.
 - 컴포넌트는 상태를 그리고 동작만 호출한다. 타이머나 제공자 세부 사항을 직접
   다루지 않는다.
 
@@ -117,14 +209,16 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
 
 1. `src/core/providers/<이름>.ts`에 `ProviderAdapter`를 구현한다.
 2. 제공자의 스트림을 위 이벤트와 순서 규칙에 맞게 바꾼다.
-3. `models.ts`에 모델과 단가를 추가한다.
+3. `models.ts`에 모델과 단가를 추가하고, 확인한 날짜와 주소를 주석에 적는다.
 4. 순서 규칙(정상, 도구 요청, 오류, 중단)을 테스트로 고정한다.
    `providers/mock.testkit.ts`의 `expectContractOrder`를 그대로 쓸 수 있다.
+5. `useProviderAccess`의 어댑터 선택에 제공자를 추가한다.
 
 ## 확인 명령
 
 ```bash
 npm run lint
-npm test        # vitest, src/core/**/*.test.ts
+npm test                  # vitest. 실제 API를 호출하지 않는다
 npm run build
+npm run smoke:anthropic   # 수동 점검. ANTHROPIC_API_KEY로 실제 API를 호출한다
 ```

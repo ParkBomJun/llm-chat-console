@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getModelById, MODELS } from "./models";
+import { messageText } from "./messages";
+import {
+  ANTHROPIC_MODELS,
+  getAvailableModels,
+  getModelById,
+  MODELS,
+} from "./models";
 import { computeCost, totalInputTokens } from "./pricing";
 import type { ModelPricing, TokenUsage } from "./types";
 
@@ -111,5 +117,76 @@ describe("모델 목록", () => {
 
   it("모르는 id는 첫 모델로 대체한다", () => {
     expect(getModelById("no-such-model")).toBe(MODELS[0]);
+  });
+});
+
+describe("긴 프롬프트 단가", () => {
+  const haiku = getModelById("claude-haiku-5-5").pricing;
+
+  it("전체 입력이 기준 이하면 기본 단가를 쓴다", () => {
+    const usage: TokenUsage = { ...ZERO, inputTokens: 100_000, outputTokens: 1000 };
+    // 100,000 × $0.10/M + 1,000 × $0.50/M
+    expect(computeCost(haiku, usage)).toBeCloseTo(0.0105, 10);
+  });
+
+  it("전체 입력이 기준을 넘으면 네 항목 모두 높은 단가를 쓴다", () => {
+    const usage: TokenUsage = {
+      inputTokens: 1000,
+      outputTokens: 1000,
+      cacheReadTokens: 99_000,
+      cacheWriteTokens: 1000,
+    };
+    // 캐시 읽기와 쓰기도 프롬프트 길이에 들어간다: 101,000 > 100,000
+    // 1,000 × 0.5 + 99,000 × 0.05 + 1,000 × 0.625 + 1,000 × 2.5 (모두 /M)
+    expect(computeCost(haiku, usage)).toBeCloseTo(0.008575, 10);
+  });
+
+  it("긴 프롬프트 단가가 없는 모델은 길이와 무관하다", () => {
+    const opus = getModelById("claude-opus-5-5").pricing;
+    const usage: TokenUsage = { ...ZERO, inputTokens: 500_000 };
+    expect(computeCost(opus, usage)).toBeCloseTo(2, 10);
+  });
+});
+
+describe("Anthropic 모델", () => {
+  it("USD 단가를 갖고 캐시 읽기는 입력보다 싸고 캐시 쓰기는 비싸다", () => {
+    expect(ANTHROPIC_MODELS.length).toBeGreaterThanOrEqual(2);
+    for (const model of ANTHROPIC_MODELS) {
+      expect(model.provider).toBe("anthropic");
+      expect(model.pricing.currency).toBe("USD");
+      expect(model.pricing.cacheReadPerMTok).toBeLessThan(
+        model.pricing.inputPerMTok
+      );
+      expect(model.pricing.cacheWritePerMTok).toBeGreaterThan(
+        model.pricing.inputPerMTok
+      );
+    }
+  });
+
+  it("키가 있는 제공자의 모델만 고를 수 있다", () => {
+    const ids = (providers: string[]) =>
+      getAvailableModels(providers).map((m) => m.id);
+
+    expect(ids([])).toEqual(MODELS.map((m) => m.id));
+    expect(ids(["anthropic"])).toEqual([
+      ...MODELS.map((m) => m.id),
+      ...ANTHROPIC_MODELS.map((m) => m.id),
+    ]);
+  });
+});
+
+describe("messageText", () => {
+  it("글자 조각만 이어 붙인다", () => {
+    expect(messageText({ role: "user", content: "안녕" })).toBe("안녕");
+    expect(
+      messageText({
+        role: "assistant",
+        content: [
+          { type: "text", text: "확인" },
+          { type: "tool_call", call: { id: "c1", name: "t", input: {} } },
+          { type: "text", text: "했습니다" },
+        ],
+      })
+    ).toBe("확인했습니다");
   });
 });

@@ -1,16 +1,17 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { createMockAdapter, TOOLS } from "@/core";
+import { MOCK_MODELS, TOOLS } from "@/core";
 import type { ProviderEvent, ProviderMessage, TokenUsage } from "@/core";
 import type { ChatMessage, SimulationMode } from "@/types/console";
 import type { StreamTarget } from "./conversationUpdates";
 import { formatNowTime, formatShortTime } from "./time";
-import { describeToolDecision } from "./toolDecision";
 import { useAuditLog } from "./useAuditLog";
 import { useConversations } from "./useConversations";
+import { useProviderAccess } from "./useProviderAccess";
 import { useProviderStream } from "./useProviderStream";
 import { useTelemetry } from "./useTelemetry";
+import { useToolDecision } from "./useToolDecision";
 import { useUidCounter } from "./useUidCounter";
 
 const NO_USAGE: TokenUsage = {
@@ -19,6 +20,9 @@ const NO_USAGE: TokenUsage = {
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
 };
+
+/** 응답 하나가 쓸 수 있는 출력 토큰 상한 */
+const MAX_OUTPUT_TOKENS = 64_000;
 
 function toProviderMessages(messages: ChatMessage[]): ProviderMessage[] {
   return messages.flatMap((m) =>
@@ -42,17 +46,32 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
   const telemetry = useTelemetry();
   const audit = useAuditLog();
   const stream = useProviderStream();
+  const access = useProviderAccess();
   const { nextUid, peekUid } = useUidCounter();
   const [simulationMode, setSimulationMode] = useState<SimulationMode>("auto");
 
   const isGenerating = stream.isStreaming;
+  // 키가 사라져 쓸 수 없게 된 모델이 골라져 있으면 mock 모델로 돌아간다.
+  const selectedModelId = access.isModelAvailable(conv.selectedModelId)
+    ? conv.selectedModelId
+    : MOCK_MODELS[0].id;
+
+  /** 진행 중인 스트림을 끊고, 채우던 말풍선을 중단 상태로 마무리한다. */
+  const cancelActiveStream = useCallback(() => {
+    if (!stream.isStreaming) return;
+    stream.cancel();
+    conv.interruptStreaming();
+  }, [conv, stream]);
 
   const send = useCallback(
     (rawPrompt: string, overrideMode?: SimulationMode): boolean => {
       const promptText = rawPrompt.trim();
       if (!promptText || isGenerating) return false;
 
-      const modelId = conv.selectedModelId;
+      const modelId = selectedModelId;
+      const makeAdapter = access.adapterFactoryFor(modelId);
+      if (!makeAdapter) return false;
+
       const nowFull = formatNowTime();
       const userMessage: ChatMessage = {
         id: nextUid("msg"),
@@ -86,7 +105,8 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
         assistantMessage,
       });
 
-      const adapter = createMockAdapter({
+      // scenario와 seed는 mock 어댑터만 쓴다.
+      const adapter = makeAdapter({
         scenario: overrideMode ?? simulationMode,
         seed: peekUid(),
       });
@@ -108,8 +128,10 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
         adapter,
         {
           model: modelId,
+          ...(access.system ? { system: access.system } : {}),
           messages: [...history, { role: "user", content: promptText }],
           tools: TOOLS,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
         },
         (event) => {
           switch (event.type) {
@@ -145,21 +167,27 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
       return true;
     },
     [
+      access,
       conv,
       isGenerating,
       nextUid,
       onProviderEvent,
       peekUid,
+      selectedModelId,
       simulationMode,
       stream,
       telemetry,
     ]
   );
 
-  const stop = useCallback(() => {
-    stream.cancel();
-    conv.interruptStreaming();
-  }, [conv, stream]);
+  const stop = cancelActiveStream;
+
+  const changeModel = useCallback(
+    (modelId: string) => {
+      if (access.isModelAvailable(modelId)) conv.changeModel(modelId);
+    },
+    [access, conv]
+  );
 
   const retry = useCallback(
     (messageId: string, retryPrompt: string): boolean => {
@@ -171,73 +199,27 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
     [conv, isGenerating, send]
   );
 
-  const decideTool = useCallback(
-    (
-      conversationId: string,
-      messageId: string,
-      decision: "approved" | "rejected"
-    ): boolean => {
-      const targetConv = conv.conversations.find((c) => c.id === conversationId);
-      const targetMsg = targetConv?.messages.find((m) => m.id === messageId);
-      const approval = targetMsg?.toolApproval;
-      if (!targetConv || !targetMsg || !approval) return false;
-      if (approval.decision !== "pending") return false;
-
-      const decidedAt = formatNowTime();
-      const modelId = targetMsg.modelId ?? targetConv.selectedModelId;
-      const outcome = describeToolDecision(approval, decision);
-
-      conv.resolveTool({
-        conversationId,
-        messageId,
-        decision,
-        decidedAt,
-        summaryTag: outcome.summaryTag,
-        updatedAt: formatShortTime(),
-        notice: {
-          id: nextUid("audit-msg"),
-          role: "audit_notice",
-          modelId,
-          content: outcome.noticeText,
-          timestamp: decidedAt,
-          auditResult: { toolName: approval.toolName, decision },
-        },
-      });
-      audit.add({
-        id: nextUid("audit"),
-        timestamp: decidedAt,
-        conversationId,
-        conversationTitle: targetConv.title,
-        modelId,
-        toolName: approval.toolName,
-        target: outcome.target,
-        decision,
-        note: outcome.auditNote,
-      });
-      return true;
-    },
-    [audit, conv, nextUid]
-  );
+  const decideTool = useToolDecision(conv, audit, nextUid);
 
   const selectConversation = useCallback(
     (id: string) => {
-      stream.cancel();
+      cancelActiveStream();
       conv.select(id);
     },
-    [conv, stream]
+    [cancelActiveStream, conv]
   );
 
   const createConversation = useCallback(() => {
-    stream.cancel();
+    cancelActiveStream();
     conv.create(nextUid("conv"));
-  }, [conv, nextUid, stream]);
+  }, [cancelActiveStream, conv, nextUid]);
 
   const deleteConversation = useCallback(
     (id: string) => {
-      stream.cancel();
+      cancelActiveStream();
       conv.remove(id);
     },
-    [conv, stream]
+    [cancelActiveStream, conv]
   );
 
   const clearAll = useCallback(() => {
@@ -258,13 +240,18 @@ export function useChatSession({ onProviderEvent }: ChatSessionOptions = {}) {
     conversations: conv.conversations,
     activeConversationId: conv.activeConversationId,
     activeConversation: conv.activeConversation,
-    selectedModelId: conv.selectedModelId,
+    selectedModelId,
+    availableModels: access.availableModels,
+    providersWithKey: access.providersWithKey,
+    setProviderKey: access.setProviderKey,
+    system: access.system,
+    setSystem: access.setSystem,
     telemetry: telemetry.entries,
     auditLogs: audit.logs,
     isGenerating,
     simulationMode,
     setSimulationMode,
-    changeModel: conv.changeModel,
+    changeModel,
     send,
     stop,
     retry,

@@ -16,6 +16,7 @@ export function makeRequest(
     model: "model-c",
     messages: [{ role: "user", content: prompt }],
     tools: TOOLS,
+    maxOutputTokens: 1024,
     signal: new AbortController().signal,
     ...overrides,
   };
@@ -59,13 +60,13 @@ export function expectContractOrder(events: ProviderEvent[]) {
   expect(types.filter((t) => t === "first_token").length).toBeLessThanOrEqual(1);
   expect(types.filter((t) => t === "usage").length).toBeLessThanOrEqual(1);
 
+  // first_token은 첫 응답 조각 바로 앞에 한 번만 온다.
   const firstTokenAt = types.indexOf("first_token");
-  types.forEach((t, index) => {
-    if (t === "text_delta" || t === "tool_call") {
-      expect(firstTokenAt).toBeGreaterThanOrEqual(0);
-      expect(index).toBeGreaterThan(firstTokenAt);
-    }
-  });
+  const firstPieceAt = types.findIndex(
+    (t) => t === "text_delta" || t === "tool_call"
+  );
+  if (firstPieceAt >= 0) expect(firstTokenAt).toBe(firstPieceAt - 1);
+  else expect(firstTokenAt).toBe(-1);
   const usageAt = types.indexOf("usage");
   if (usageAt >= 0) expect(usageAt).toBe(types.length - 2);
 }

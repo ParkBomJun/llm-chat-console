@@ -1,3 +1,4 @@
+import { messageText } from "../messages";
 import { RESTART_SERVICE_TOOL } from "../tools";
 import type {
   ChatRequest,
@@ -141,7 +142,7 @@ function buildPlan(
   const lastUser = [...request.messages]
     .reverse()
     .find((m) => m.role === "user");
-  const prompt = lastUser?.content ?? "";
+  const prompt = lastUser ? messageText(lastUser) : "";
   const toolOffered = request.tools.some(
     (t) => t.name === RESTART_SERVICE_TOOL.name
   );
@@ -154,7 +155,8 @@ function buildPlan(
       delayMs: MOCK_ERROR_DELAY_MS,
       text: "",
       error: {
-        code: "ERR_MOCK_STREAM_INTERRUPTED",
+        code: "overloaded",
+        providerCode: "ERR_MOCK_STREAM_INTERRUPTED",
         message: "가상 스트림 슬롯 응답 지연 한도 초과",
         detail: `선택한 ${model} 가상 라우터에서 시뮬레이션 오류 조건이 발동하여 스트림이 중단되었습니다. 다시 시도를 누르면 정상 스트림으로 복구됩니다.`,
         retryable: true,
@@ -219,16 +221,19 @@ async function* runMockStream(
     return;
   }
 
-  yield { type: "first_token", ttftMs: plan.delayMs };
-
-  // 2단계: 한 글자씩 내보내기
-  for (const char of Array.from(plan.text)) {
-    await sleep(MOCK_CHAR_INTERVAL_MS, signal);
-    if (signal.aborted) {
-      yield aborted;
-      return;
+  // 2단계: 첫 글자는 대기가 끝나자마자, 나머지는 일정 간격으로 한 글자씩
+  const chars = Array.from(plan.text);
+  for (let i = 0; i < chars.length; i += 1) {
+    if (i === 0) {
+      yield { type: "first_token", ttftMs: plan.delayMs };
+    } else {
+      await sleep(MOCK_CHAR_INTERVAL_MS, signal);
+      if (signal.aborted) {
+        yield aborted;
+        return;
+      }
     }
-    yield { type: "text_delta", text: char };
+    yield { type: "text_delta", text: chars[i] };
   }
 
   if (plan.toolCall) {
