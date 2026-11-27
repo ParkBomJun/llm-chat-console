@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // src/core는 React와 무관하므로 node에서 돌린다.
-// scripts/workflow는 작업 흐름 명령과 차단 장치(.githooks)의 테스트다.
+// 작업 흐름 명령과 차단 장치의 테스트(scripts/workflow)는 느려서 여기 넣지 않는다.
+// vitest.workflow.config.mts가 따로 돌린다.
 // src/hooks와 src/components 테스트는 파일 맨 위의
 // `@vitest-environment jsdom` 주석으로 jsdom을 고른다.
 export default defineConfig({
@@ -15,7 +16,6 @@ export default defineConfig({
       "src/core/**/*.test.ts",
       "src/hooks/**/*.test.ts",
       "src/storage/**/*.test.ts",
-      "scripts/workflow/**/*.test.mjs",
       "src/components/**/*.test.tsx",
     ],
   },
