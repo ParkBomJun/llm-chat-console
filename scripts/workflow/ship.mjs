@@ -1,5 +1,4 @@
-// npm run ship: lint, test, build가 모두 통과한 커밋만 원격에 올린다.
-// 공개 사이트용 데모 빌드(build:demo)도 함께 통과해야 한다.
+// npm run ship: lint, test, build, 데모 빌드가 모두 통과한 커밋만 원격에 올린다.
 import { rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";

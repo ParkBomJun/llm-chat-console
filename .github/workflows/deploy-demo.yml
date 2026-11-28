@@ -1,0 +1,71 @@
+# main에 push되면 mock 전용 데모 빌드를 만들어 Azure Static Web Apps에 올린다.
+#
+# 필요한 저장소 설정 (Settings > Secrets and variables > Actions)
+#   Secrets   AZURE_STATIC_WEB_APPS_API_TOKEN  Azure 포털의 배포 토큰
+#   Variables DEMO_REPOSITORY_URL              화면에 보일 저장소 주소(https). 없어도 된다
+#
+# 확인한 문서 (2026-11-28)
+#   https://learn.microsoft.com/en-us/azure/static-web-apps/build-configuration
+#   https://github.com/Azure/static-web-apps-deploy (v1의 action.yml)
+#   https://github.com/actions/checkout, https://github.com/actions/setup-node
+name: Deploy demo
+
+on:
+  push:
+    branches:
+      - main
+
+# 저장소를 읽는 권한만 준다. PR 댓글을 쓰지 않으므로 다른 권한이 필요 없다.
+permissions:
+  contents: read
+
+# 배포가 겹치면 앞의 것을 끝까지 두고 뒤의 것이 기다린다.
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy demo
+    # 배포 액션이 Docker 컨테이너라 Linux 러너가 필요하다.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # 뒤 단계가 저장소에 쓸 일이 없으므로 토큰을 남기지 않는다.
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm run test:product
+
+      # mock 전용 정적 사이트를 out/에 만들고, 응답 헤더 설정을 넣고, 결과물에
+      # 제공자 API 주소와 SDK가 없는지 검사한다. 검사에 걸리면 여기서 멈춘다.
+      - name: Build demo
+        run: npm run build:demo
+        env:
+          NEXT_PUBLIC_REPOSITORY_URL: ${{ vars.DEMO_REPOSITORY_URL }}
+
+      # 이미 만든 out/을 그대로 올린다. 배포 토큰은 이 단계에만 넘긴다.
+      - name: Deploy to Azure Static Web Apps
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: out
+          output_location: ""
+          skip_app_build: true
+          skip_api_build: true

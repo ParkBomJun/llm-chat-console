@@ -624,7 +624,12 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 - 확인한 문서(2026-11-28, 설치된 Next.js 16.4.6의 `node_modules/next/dist/docs`):
   `01-app/02-guides/static-exports.md`, `01-app/02-guides/environment-variables.md`,
   `01-app/03-api-reference/05-config/01-next-config-js/turbopack.md`.
-- 하위 경로 배포(`basePath`), 보안 헤더, 배포 절차는 아직 없다.
+- 빌드가 끝나면 `scripts/demo/headers.mjs`가 응답 헤더 설정
+  (`out/staticwebapp.config.json`)을 만든다. 저장소 루트의 같은 이름 파일이
+  틀이고, 결과물의 인라인 스크립트와 스타일의 해시를 채운다. 헤더의 내용과
+  이유는 [SECURITY.md](SECURITY.md), 배포 절차는 [DEPLOY.md](DEPLOY.md)에 있다.
+- 사이트 루트(`/`)에 올리는 것을 전제로 한다. 하위 경로 배포(`basePath`)는
+  없다.
 
 ## 제공자를 추가할 때
 
@@ -642,7 +647,9 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 npm run lint
 npm test                  # 제품 테스트 뒤에 작업 흐름 테스트. 실제 API를 호출하지 않는다
 npm run build
-npm run build:demo        # mock 전용 정적 사이트(out/)와 결과물 검사
+npm run build:demo        # mock 전용 정적 사이트(out/), 응답 헤더 설정, 결과물 검사
+npm run serve:demo        # out/을 배포용 응답 헤더로 띄운다 (http://127.0.0.1:4173)
+npm run audit:history     # 공개 전 점검: 커밋 기록 전체에서 키 형태와 개인 정보를 찾는다
 npm run smoke:anthropic   # 수동 점검. ANTHROPIC_API_KEY로 실제 API를 호출한다
 npm run smoke:gemini      # 수동 점검. GEMINI_API_KEY로 실제 API를 호출한다
 ```

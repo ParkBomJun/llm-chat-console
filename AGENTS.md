@@ -12,7 +12,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 두 작업자가 서로 다른 클론과 브랜치에서 일한다. 이 파일은 두 작업자가 함께
 따르는 규칙이다. 사람용 절차는 [docs/WORKFLOW.md](docs/WORKFLOW.md), 구조와
-계약은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있다.
+계약은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 보안 점검은
+[docs/SECURITY.md](docs/SECURITY.md), 배포는 [docs/DEPLOY.md](docs/DEPLOY.md)에
+있다.
 
 ## 담당
 
@@ -25,6 +27,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | 코어 작업자 (연결하는 줄은 아래 예외) | `core` |
 | `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령, 데모 빌드와 검사, 차단 장치 | 코어 작업자 | `core` |
 | `next.config.ts` | 빌드 설정(데모 빌드의 정적 내보내기와 모듈 바꿔 끼우기) | 코어 작업자 | `core` |
+| `staticwebapp.config.json`, `.github/**` | 배포할 때의 응답 헤더, 배포 워크플로 | 코어 작업자 | `core` |
 | `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` (아래 예외 제외) | 문서와 규칙 | 코어 작업자 | `core` |
 | 나머지 `src/components/**` | 화면 컴포넌트와 그 테스트 | 화면 작업자 | `ui` |
 | `src/app/**` | 라우트, 레이아웃, 전역 스타일 | 화면 작업자 | `ui` |
@@ -63,7 +66,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 5. **push.** 작업자는 커밋까지만 한다. `git push`, `npm run ship`,
    `npm run sync`는 사람이 실행한다(`npm run where`와 `npm run doctor`는 읽기만
    하므로 작업자도 실행할 수 있다). 차단 장치(`.githooks/`)를 끄거나
-   `--no-verify`로 건너뛰지 않는다. 걸리면 멈추고 보고한다.
+   `--no-verify`로 건너뛰지 않는다. **한 번 걸리면 아무것도 고치지 않고 멈춘다.**
+   문장을 바꾸거나 걸린 줄을 지워 다시 커밋하지 않는다. 변경은 그대로 두고,
+   장치가 알려 준 위치(파일과 줄, 목록의 줄 번호)를 그대로 보고한다.
 
 ## 요청 문서
 

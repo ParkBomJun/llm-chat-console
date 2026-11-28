@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { diagnose, readForbiddenList } from "./doctor.mjs";
+import { diagnose, isTooShort, readForbiddenEntries, readForbiddenList } from "./doctor.mjs";
+import { commitFile } from "./testkit.mjs";
 import { cleanup, git, makeRepo, setForbidden, withIsolatedGit, write } from "./testkit.mjs";
 
 const NOTEPAD_LIST = "﻿Hong-Gildong\r\n\r\n  second-secret \t\r\n# 설명\r\nthird secret\r\n";
@@ -91,6 +92,60 @@ describe("npm run doctor", () => {
 
     setForbidden(repo, Buffer.from("﻿Hong-Gildong\r\n", "utf16le"));
     expect(run(repo).byName["개인 금지 목록"].detail).toContain("UTF-8로 다시 저장");
+  });
+});
+
+describe("npm run doctor: 목록의 주의할 항목", () => {
+  it("지나치게 짧은 항목은 줄 번호와 함께 경고하고, 내용은 보여 주지 않는다", () => {
+    const { repo } = makeRepo();
+    // 1: 주석, 2: 정상, 3: 짧음(영문 세 글자), 4: 빈 줄, 5: 짧음(한 글자), 6: 정상(한글 세 글자)
+    setForbidden(repo, "# 목록\r\nHong-Gildong\r\nqzx\r\n\r\n길\r\n홍길동\r\n");
+
+    const { ok, byName, text } = run(repo);
+
+    expect(byName["짧은 항목"].state).toBe("주의");
+    expect(byName["짧은 항목"].detail).toContain("3번째, 5번째 줄");
+    expect(text).not.toContain("qzx");
+    expect(text).not.toContain("길");
+    // 경고는 실패가 아니다.
+    expect(ok).toBe(true);
+  });
+
+  it("저장소의 파일에 이미 걸리는 항목은 줄 번호와 함께 경고한다", () => {
+    const { repo } = makeRepo();
+    commitFile(repo, "docs/guide.md", "run the publish-step command\n");
+    setForbidden(repo, "Hong-Gildong\n\nPublish-Step\n");
+
+    const { ok, byName, text } = run(repo);
+
+    expect(byName["이미 걸리는 항목"].state).toBe("주의");
+    expect(byName["이미 걸리는 항목"].detail).toContain("3번째 줄");
+    expect(byName["이미 걸리는 항목"].detail).not.toContain("1번째");
+    expect(text.toLowerCase()).not.toContain("publish-step");
+    expect(ok).toBe(true);
+  });
+
+  it("주의할 것이 없으면 경고 행이 없다", () => {
+    const { repo } = makeRepo();
+    setForbidden(repo, NOTEPAD_LIST);
+
+    const { byName } = run(repo);
+
+    expect(byName["짧은 항목"]).toBeUndefined();
+    expect(byName["이미 걸리는 항목"]).toBeUndefined();
+  });
+
+  it("짧은 항목의 기준: 영문은 네 글자 미만, 한글이 섞이면 두 글자 미만", () => {
+    expect(["a", "ab", "abc", "a1!", "길"].every(isTooShort)).toBe(true);
+    expect(["abcd", "홍길동", "길동", "a길"].some(isTooShort)).toBe(false);
+  });
+
+  it("항목의 줄 번호는 빈 줄과 주석을 포함해 센다", () => {
+    expect(readForbiddenEntries(Buffer.from(NOTEPAD_LIST))).toEqual([
+      { line: 1, text: "Hong-Gildong" },
+      { line: 3, text: "second-secret" },
+      { line: 5, text: "third secret" },
+    ]);
   });
 });
 

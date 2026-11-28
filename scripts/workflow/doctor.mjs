@@ -17,13 +17,45 @@ const slashes = (path) => path.replace(/\\/g, "/");
  * 공백을 떼고 빈 줄과 # 줄을 뺀다. UTF-16처럼 읽을 수 없는 파일이면 null.
  */
 export function readForbiddenList(bytes) {
+  return readForbiddenEntries(bytes)?.map((entry) => entry.text) ?? null;
+}
+
+/**
+ * 위와 같되, 항목마다 목록에서의 줄 번호를 함께 준다. 줄 번호는 빈 줄과 주석을
+ * 포함해 센, 편집기에서 보이는 번호다(차단 장치가 알려 주는 번호와 같다).
+ */
+export function readForbiddenEntries(bytes) {
   if (bytes.includes(0)) return null;
   return bytes
     .toString("utf8")
     .replace(/^﻿/, "")
     .split("\n")
-    .map((line) => line.replace(/\r/g, "").trim())
-    .filter((line) => line !== "" && !line.startsWith("#"));
+    .map((line, index) => ({ line: index + 1, text: line.replace(/\r/g, "").trim() }))
+    .filter((entry) => entry.text !== "" && !entry.text.startsWith("#"));
+}
+
+/**
+ * 지나치게 짧아 평범한 글에도 걸릴 항목인지. 영문자, 숫자, 기호로만 된 항목은
+ * 네 글자 미만, 한글처럼 그 밖의 글자가 든 항목은 두 글자 미만이면 짧다고 본다
+ * (세 글자 이름은 흔하지만 영문 세 글자는 낱말 속에 쉽게 들어 있다).
+ */
+export function isTooShort(text) {
+  const length = [...text].length;
+  return /^[\x00-\x7f]*$/.test(text) ? length < 4 : length < 2;
+}
+
+const lineNumbers = (entries) => entries.map((entry) => `${entry.line}번째`).join(", ");
+
+/**
+ * 지금 저장소의 파일에 이미 걸리는 항목. 그런 항목이 있으면 그 문자열이 든
+ * 줄을 고칠 때마다 커밋이 거부된다. 명령어나 흔한 낱말이 목록에 잘못 들어갔거나,
+ * 개인 문자열이 이미 저장소에 들어 있다는 뜻이다. 내용은 돌려주지 않는다.
+ */
+function alreadyMatching(entries, cwd) {
+  return entries.filter((entry) => {
+    const found = git(["grep", "-I", "-i", "-F", "-l", "-e", entry.text], { cwd });
+    return found.stdout !== "";
+  });
 }
 
 /**
@@ -86,8 +118,9 @@ export function diagnose({ cwd = process.cwd() } = {}) {
     add("개인 금지 목록", false, "파일이 없음. .git/info/forbidden-patterns를 만듭니다.");
     return { rows, ok: false };
   }
-  const entries = readForbiddenList(readFileSync(listPath));
-  if (entries === null) {
+  const numbered = readForbiddenEntries(readFileSync(listPath));
+  const entries = numbered?.map((entry) => entry.text) ?? null;
+  if (entries === null || numbered === null) {
     add("개인 금지 목록", false, "읽을 수 없는 형식(UTF-16 등). UTF-8로 다시 저장합니다.");
     return { rows, ok: false };
   }
@@ -99,13 +132,37 @@ export function diagnose({ cwd = process.cwd() } = {}) {
       caught === entries.length,
       `${entries.length}개 중 ${caught}개 동작`
     );
+    // 아래 둘은 경고다. 목록을 다시 보라는 뜻이며 종료 코드를 바꾸지 않는다.
+    const short = numbered.filter((entry) => isTooShort(entry.text));
+    if (short.length > 0) {
+      rows.push([
+        "짧은 항목",
+        "주의",
+        `목록의 ${lineNumbers(short)} 줄이 너무 짧습니다. 평범한 글에도 걸릴 수 있습니다.`,
+      ]);
+    }
+    const matching = alreadyMatching(numbered, root);
+    if (matching.length > 0) {
+      rows.push([
+        "이미 걸리는 항목",
+        "주의",
+        `목록의 ${lineNumbers(matching)} 줄이 저장소의 파일에 이미 걸립니다. 잘못 넣은 항목인지 확인합니다.`,
+      ]);
+    }
   }
-  return { rows, ok: rows.every((row) => row[1] === "정상") };
+  return { rows, ok: rows.every((row) => row[1] !== "문제") };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { rows, ok } = diagnose();
   console.log(table([["항목", "상태", "설명"], ...rows]));
-  console.log(ok ? "\n모두 정상입니다." : "\n문제가 있는 항목을 고친 뒤 다시 실행하세요.");
+  const warned = rows.some((row) => row[1] === "주의");
+  console.log(
+    !ok
+      ? "\n문제가 있는 항목을 고친 뒤 다시 실행하세요."
+      : warned
+        ? "\n문제는 없지만 주의할 항목이 있습니다. 목록 파일의 그 줄을 확인하세요."
+        : "\n모두 정상입니다."
+  );
   process.exitCode = ok ? 0 : 1;
 }

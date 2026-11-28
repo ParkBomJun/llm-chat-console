@@ -93,6 +93,39 @@ describe("pre-commit: 개인 금지 목록", () => {
     expect(result.output.toLowerCase()).not.toContain(FORBIDDEN.toLowerCase());
   });
 
+  it("걸린 항목이 목록의 몇 번째 줄인지 알려 주고, 항목의 내용은 보여 주지 않는다", () => {
+    const { repo } = makeRepo();
+    // 1: 주석, 2: 빈 줄, 3: 첫 항목, 4: 빈 줄, 5: 둘째 항목, 6: 셋째 항목
+    setForbidden(repo, `# 개인 목록\r\n\r\n${FORBIDDEN}\r\n\r\n  second-secret \r\nthird secret\r\n`);
+
+    const result = commitFile(
+      repo,
+      "docs/a.md",
+      `clean line\nx second-secret y\nby ${FORBIDDEN} and third secret\n`
+    );
+
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain("개인 금지 목록에 있는 문자열(목록 5번째 줄): docs/a.md:2");
+    expect(result.output).toContain("개인 금지 목록에 있는 문자열(목록 3번째 줄): docs/a.md:3");
+    expect(result.output).toContain("개인 금지 목록에 있는 문자열(목록 6번째 줄): docs/a.md:3");
+    expect(result.output).not.toContain("docs/a.md:1");
+    for (const secret of [FORBIDDEN, "second-secret", "third secret"]) {
+      expect(result.output.toLowerCase()).not.toContain(secret.toLowerCase());
+    }
+  });
+
+  it("-로 시작하거나 역슬래시와 탭이 든 항목도 적은 그대로 찾는다", () => {
+    const { repo } = makeRepo();
+    setForbidden(repo, "-e secret\nC:\\temp\\new\ninner\ttab\n");
+
+    const result = commitFile(repo, "a.txt", "x -e secret\ny c:\\TEMP\\new\nz inner\ttab\nplain\n");
+
+    expect(result.output).toContain("(목록 1번째 줄): a.txt:1");
+    expect(result.output).toContain("(목록 2번째 줄): a.txt:2");
+    expect(result.output).toContain("(목록 3번째 줄): a.txt:3");
+    expect(result.output).not.toContain("a.txt:4");
+  });
+
   it("메모장으로 만든 목록(BOM, CRLF, 빈 줄, 앞뒤 공백)의 모든 항목이 걸린다", () => {
     const { repo } = makeRepo();
     // 첫 항목 앞에 BOM, 줄 끝은 CRLF, 항목 앞뒤에 공백과 탭, 사이에 빈 줄과 공백뿐인 줄
@@ -156,7 +189,7 @@ describe("pre-commit: 개인 금지 목록", () => {
     const result = commitFile(repo, "a.txt", "ok\n", `fix\n\nreported by ${FORBIDDEN}`);
 
     expect(result.status).not.toBe(0);
-    expect(result.output).toContain("커밋 메시지 3번째 줄");
+    expect(result.output).toContain("(목록 1번째 줄): 커밋 메시지 3번째 줄");
     expect(result.output).not.toContain(FORBIDDEN);
   });
 

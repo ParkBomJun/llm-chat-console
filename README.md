@@ -2,6 +2,11 @@
 
 여러 모델을 골라 대화하면서, 요청 한 건마다 토큰 수, 캐시 사용량, 비용, 첫 글자 도달 시간(TTFT)을 재는 콘솔입니다. 백엔드와 로그인이 없고, 모든 것이 브라우저 안에서 돕니다.
 
+- **데모:** (주소를 여기에 적습니다)
+- 데모는 mock 전용입니다. 응답과 측정값은 브라우저 안에서 만든 가짜이고, 키를 받지 않으며, 외부로 나가는 요청이 없습니다. 실제 모델은 아래 "실행 방법"대로 내려받아 자기 컴퓨터에서 실행하면 쓸 수 있습니다.
+- 이 프로젝트는 Anthropic, Google과 관계가 없는 개인 프로젝트입니다. 두 회사가 만들거나 보증한 것이 아니며, 제품과 모델의 이름은 각 회사의 것입니다.
+- 화면에 나오는 비용은 응답의 사용량에 단가표(2026-11-27 확인)를 곱한 **추정치**입니다. 실제 청구액과 다를 수 있습니다.
+
 ## 무엇을 하는가
 
 - **모델을 바꿔 가며 대화합니다.** Anthropic과 Gemini 모델을 한 대화 안에서 섞어 쓸 수 있습니다.
@@ -55,7 +60,10 @@ npm run build:demo
 - 실제 제공자의 어댑터와 SDK가 번들에 들어가지 않습니다. 빌드가 끝나면 결과물에 제공자 API 주소와 SDK 표식이 없는지 검사하고, 있으면 실패합니다.
 - 대화와 측정 기록은 방문자의 브라우저에만 저장됩니다.
 - 화면에 저장소 링크를 보이려면 빌드할 때 `NEXT_PUBLIC_REPOSITORY_URL`에 https 주소를 줍니다.
-- 사이트 루트(`/`)에 올리는 것을 전제로 합니다. 하위 경로에 올리는 설정, 보안 헤더, 배포 절차는 아직 없습니다.
+- 배포할 때 붙일 응답 헤더 설정(`out/staticwebapp.config.json`)을 함께 만듭니다. 스크립트와 연결을 자기 출처로 제한하고, 다른 사이트에 끼워 넣을 수 없게 합니다.
+- `npm run serve:demo`로 결과물을 그 헤더로 띄워 볼 수 있습니다(`http://127.0.0.1:4173`).
+- `main`에 push되면 GitHub Actions가 이 빌드를 만들어 Azure Static Web Apps에 올립니다. 절차는 [docs/DEPLOY.md](docs/DEPLOY.md)에, 보안 점검 결과는 [docs/SECURITY.md](docs/SECURITY.md)에 있습니다.
+- 사이트 루트(`/`)에 올리는 것을 전제로 합니다. 하위 경로에 올리는 설정은 없습니다.
 
 ## 저장과 내보내기
 
@@ -82,7 +90,7 @@ npm run build:demo
 - Anthropic의 캐시 쓰기는 5분 캐시 단가입니다.
 - Gemini의 출력에는 생각 토큰이 포함됩니다. Gemini는 캐시가 자동이라 쓰기 요금이 없습니다.
 - Gemini 단가는 유료 등급의 표준 요금입니다. 무료 등급 키로 써도 측정 패널에는 유료 단가로 계산한 값이 나옵니다.
-- 측정 패널의 비용은 응답의 사용량에 위 단가를 곱한 추정치입니다. 실제 청구액은 각 제공자의 콘솔에서 확인하세요.
+- **측정 패널의 비용은 응답의 사용량에 위 단가를 곱한 추정치입니다.** 단가가 바뀌었거나, 아래 "알려진 한계"의 반영하지 않은 요금이 붙었거나, 중단된 요청의 사용량을 받지 못했으면 실제와 다릅니다. 실제 청구액은 각 제공자의 콘솔에서 확인하세요.
 - 확인한 문서: Anthropic [모델](https://platform.claude.com/docs/en/about-claude/models/overview)·[단가](https://platform.claude.com/docs/en/about-claude/pricing), Gemini [모델](https://ai.google.dev/gemini-api/docs/models)·[단가](https://ai.google.dev/gemini-api/docs/pricing)
 
 ## 알려진 한계
@@ -109,4 +117,16 @@ npm run build:demo
 - Anthropic 공식 TypeScript SDK (`@anthropic-ai/sdk`)
 - Google GenAI SDK (`@google/genai`, Interactions API)
 
-구조, 어댑터 계약, 사용량 변환 규칙은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에, 작업 규칙은 [AGENTS.md](AGENTS.md)에, 브랜치를 맞추고 올리는 절차(`npm run sync`, `npm run ship`, `npm run where`)는 [docs/WORKFLOW.md](docs/WORKFLOW.md)에 있습니다.
+## 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구조, 어댑터 계약, 사용량 변환 규칙, 저장 형식, 데모 빌드 |
+| [docs/SECURITY.md](docs/SECURITY.md) | 데모 빌드의 보안 점검 결과와 응답 헤더 |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | 데모 배포 절차, 라이선스 선택지 |
+| [docs/WORKFLOW.md](docs/WORKFLOW.md) | 브랜치를 맞추고 올리는 절차(`npm run sync`, `npm run ship`, `npm run where`) |
+| [AGENTS.md](AGENTS.md) | 작업 규칙 |
+
+## 라이선스
+
+아직 정하지 않았습니다. `LICENSE` 파일이 없는 동안에는 코드를 쓰거나 고쳐 배포할 권리가 주어지지 않습니다. 선택지는 [docs/DEPLOY.md](docs/DEPLOY.md)에 있습니다.

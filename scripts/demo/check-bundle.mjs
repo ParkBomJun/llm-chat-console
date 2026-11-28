@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { collectInlineHashes, CONFIG_NAME, SCRIPT_SLOT, STYLE_SLOT } from "./headers.mjs";
 
 /** 데모 번들에 있으면 안 되는 문자열 */
 export const FORBIDDEN = [
@@ -43,10 +44,45 @@ export function checkDemoBundle(outDir) {
   return problems;
 }
 
+/**
+ * 결과물의 응답 헤더 설정을 본다: 파일이 있는지, CSP의 자리 표시가 모두
+ * 채워졌는지, 스크립트를 느슨하게 여는 값이 없는지, 결과물의 인라인 스크립트가
+ * 모두 해시로 허용돼 있는지.
+ */
+export function checkHeadersConfig(outDir) {
+  const file = CONFIG_NAME;
+  const path = join(outDir, file);
+  if (!existsSync(path)) return [{ file, label: "응답 헤더 설정이 없음" }];
+  const problems = [];
+  const csp = JSON.parse(readFileSync(path, "utf8")).globalHeaders?.["Content-Security-Policy"];
+  if (typeof csp !== "string") return [{ file, label: "Content-Security-Policy가 없음" }];
+  if (csp.includes(SCRIPT_SLOT) || csp.includes(STYLE_SLOT)) {
+    problems.push({ file, label: "CSP의 자리 표시가 채워지지 않음" });
+  }
+  const directive = (name) =>
+    csp.split(";").map((part) => part.trim().split(/\s+/)).find((p) => p[0] === name) ?? [];
+  for (const loose of ["'unsafe-inline'", "'unsafe-eval'", "*", "https:", "http:", "data:", "blob:"]) {
+    if (directive("script-src").includes(loose)) {
+      problems.push({ file, label: `script-src에 ${loose}가 있음` });
+    }
+  }
+  for (const [name, expected] of [["script-src", "'self'"], ["connect-src", "'self'"], ["frame-ancestors", "'none'"]]) {
+    const sources = directive(name).slice(1);
+    const ok = name === "script-src" ? sources.includes(expected) : sources.join(" ") === expected;
+    if (!ok) problems.push({ file, label: `${name}가 ${expected}로 제한되지 않음` });
+  }
+  const allowed = new Set(directive("script-src"));
+  const missing = collectInlineHashes(outDir).scripts.filter((hash) => !allowed.has(hash));
+  if (missing.length > 0) {
+    problems.push({ file, label: `해시가 없는 인라인 스크립트 ${missing.length}개` });
+  }
+  return problems;
+}
+
 export function main(outDir = resolve("out")) {
-  const problems = checkDemoBundle(outDir);
+  const problems = [...checkDemoBundle(outDir), ...checkHeadersConfig(outDir)];
   if (problems.length === 0) {
-    console.log("데모 번들 검사 통과: 제공자 API 주소와 SDK 표식이 없습니다.");
+    console.log("데모 번들 검사 통과: 제공자 API 주소와 SDK 표식이 없고, 응답 헤더 설정이 맞습니다.");
     return 0;
   }
   console.error("데모 번들 검사 실패:");
