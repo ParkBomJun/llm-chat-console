@@ -4,8 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getModelById } from "@/core";
 import type { ProviderEvent } from "@/core";
 import { useChatSession } from "@/hooks/useChatSession";
+import { isDemoMode } from "@/hooks/demoMode";
 import { useTheme } from "@/hooks/useTheme";
-import { createIndexedDbStore } from "@/storage";
+import {
+  browserSessionKeyStorage,
+  createIndexedDbStore,
+  createKeyVaultStore,
+} from "@/storage";
 import type { SimulationMode } from "@/types/console";
 import { ChatComposer } from "./ChatComposer";
 import { ConsoleHeader } from "./ConsoleHeader";
@@ -18,6 +23,10 @@ import { TelemetryPanel } from "./TelemetryPanel";
 
 // 대화와 측정 기록을 두는 브라우저 저장소. 처음 읽거나 쓸 때 열린다.
 const sessionStore = createIndexedDbStore();
+// 키를 기억할 곳. 대화 기록과 다른 데이터베이스다. 데모 빌드에는 두지 않는다.
+const keyStores = isDemoMode()
+  ? undefined
+  : { vault: createKeyVaultStore(), session: browserSessionKeyStorage() };
 
 export function ChatConsole() {
   const [draft, setDraft] = useState("");
@@ -45,6 +54,7 @@ export function ChatConsole() {
   const session = useChatSession({
     onProviderEvent: handleProviderEvent,
     store: sessionStore,
+    keyStores,
   });
   // 저장된 내용을 읽는 동안에는 빈 화면이 잠깐 비치지 않게 본문을 가린다.
   const isRestoring = session.storage.status === "loading";

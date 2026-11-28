@@ -16,17 +16,19 @@ import {
   providersBlockingApproval,
   sendsMockHistory,
 } from "./sessionNotices";
-import { buildTelemetryCsv } from "./telemetryExport";
 import { formatNowTime, formatShortTime } from "./time";
 import { pendingAssistantMessage } from "./turnMessages";
 import { useAuditLog } from "./useAuditLog";
 import { useConversations } from "./useConversations";
+import { useKeyMemory } from "./useKeyMemory";
+import type { KeyMemoryStores } from "./useKeyMemory";
 import { useProviderAccess } from "./useProviderAccess";
 import { useProviderKeyGuard } from "./useProviderKeyGuard";
 import { useProviderStream } from "./useProviderStream";
 import { useSessionReset } from "./useSessionReset";
 import { useSessionStorage } from "./useSessionStorage";
 import { useTelemetry } from "./useTelemetry";
+import { useTelemetryCsv } from "./useTelemetryCsv";
 import { useToolApproval } from "./useToolApproval";
 import { useToolTurns } from "./useToolTurns";
 import { useUidCounter } from "./useUidCounter";
@@ -42,6 +44,8 @@ interface ChatSessionOptions {
    * 그 뒤로 바뀔 때마다 저장한다. 주지 않으면 메모리로만 동작한다.
    */
   store?: KeyValueStore;
+  /** 키를 기억할 곳(보관함 데이터베이스, sessionStorage). 주지 않으면 키를 기억하지 않는다. */
+  keyStores?: KeyMemoryStores;
 }
 
 /**
@@ -51,6 +55,7 @@ interface ChatSessionOptions {
 export function useChatSession({
   onProviderEvent,
   store,
+  keyStores,
 }: ChatSessionOptions = {}) {
   const conv = useConversations(Boolean(store));
   const telemetry = useTelemetry(Boolean(store));
@@ -113,6 +118,7 @@ export function useChatSession({
   );
 
   const setProviderKey = useProviderKeyGuard(access, turns, cancelActiveStream);
+  const keyMemory = useKeyMemory({ stores: keyStores, access, audit, nextUid, setProviderKey });
 
   const send = useCallback(
     (rawPrompt: string, mockScenario?: SimulationMode): boolean => {
@@ -244,18 +250,10 @@ export function useChatSession({
     [cancelActiveStream, conv, turns]
   );
 
-  /**
-   * 측정 행을 CSV 문자열로 만든다. "conversation"이면 지금 대화의 행만,
-   * "all"이면 전체다. 키와 메시지 본문은 들어가지 않는다.
-   */
-  const exportTelemetryCsv = useCallback(
-    (scope: "conversation" | "all"): string =>
-      buildTelemetryCsv(
-        telemetry.entries,
-        conv.conversations,
-        scope === "conversation" ? (conv.activeConversationId ?? "none") : null
-      ),
-    [conv.activeConversationId, conv.conversations, telemetry.entries]
+  const exportTelemetryCsv = useTelemetryCsv(
+    telemetry.entries,
+    conv.conversations,
+    conv.activeConversationId
   );
 
   const { clearAll, restoreDefaults } = useSessionReset({
@@ -281,6 +279,8 @@ export function useChatSession({
     setSystem: access.setSystem,
     telemetry: telemetry.entries,
     auditLogs: audit.logs,
+    keyAuditLogs: audit.keyLogs,
+    keyMemory,
     isGenerating,
     simulationMode,
     setSimulationMode,

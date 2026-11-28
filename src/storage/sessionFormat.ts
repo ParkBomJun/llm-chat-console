@@ -1,12 +1,14 @@
 import type {
   AuditLogEntry,
   Conversation,
+  KeyAuditEntry,
   TelemetryEntry,
 } from "@/types/console";
 import type { StoreBatch } from "./types";
 import {
   isAuditLogEntry,
   isConversation,
+  isKeyAuditEntry,
   isRec,
   isTelemetryEntry,
 } from "./validate";
@@ -22,6 +24,8 @@ export const META_KEY = "meta";
 export const SETTINGS_KEY = "settings";
 export const TELEMETRY_KEY = "telemetry";
 export const AUDIT_KEY = "audit";
+/** 키 보관 감사 기록. 없으면(예전 기록) 빈 배열로 읽는다. */
+export const KEY_AUDIT_KEY = "keyAudit";
 const CONVERSATION_PREFIX = "conversation:";
 export const conversationKey = (id: string) => `${CONVERSATION_PREFIX}${id}`;
 /** 설정을 뺀, 사용자 내용이 든 키인지 */
@@ -36,6 +40,8 @@ export interface SessionSnapshot {
   system: string;
   telemetry: TelemetryEntry[];
   auditLogs: AuditLogEntry[];
+  /** 키 기억 방식과 보관함에 한 일. 키와 암호는 들어 있지 않다. */
+  keyAuditLogs: KeyAuditEntry[];
 }
 
 /** META_KEY에 넣는 값 */
@@ -89,6 +95,9 @@ export function encodeSnapshot(
   }
   if (previous?.telemetry !== next.telemetry) put[TELEMETRY_KEY] = next.telemetry;
   if (previous?.auditLogs !== next.auditLogs) put[AUDIT_KEY] = next.auditLogs;
+  if (previous?.keyAuditLogs !== next.keyAuditLogs) {
+    put[KEY_AUDIT_KEY] = next.keyAuditLogs;
+  }
 
   const keep = new Set(next.conversations.map((c) => conversationKey(c.id)));
   const remove = [...storedKeys].filter(
@@ -126,6 +135,7 @@ export function decodeSnapshot(entries: Readonly<Record<string, unknown>>): Deco
     const conversations = meta.conversationIds.map((id) => entries[conversationKey(id)]);
     const telemetry = entries[TELEMETRY_KEY] ?? [];
     const auditLogs = entries[AUDIT_KEY] ?? [];
+    const keyAuditLogs = entries[KEY_AUDIT_KEY] ?? [];
     if (
       !conversations.every(isConversation) ||
       conversations.some((c, i) => c.id !== meta.conversationIds[i]) ||
@@ -133,7 +143,9 @@ export function decodeSnapshot(entries: Readonly<Record<string, unknown>>): Deco
       !Array.isArray(telemetry) ||
       !telemetry.every(isTelemetryEntry) ||
       !Array.isArray(auditLogs) ||
-      !auditLogs.every(isAuditLogEntry)
+      !auditLogs.every(isAuditLogEntry) ||
+      !Array.isArray(keyAuditLogs) ||
+      !keyAuditLogs.every(isKeyAuditEntry)
     ) {
       return { status: "corrupt" };
     }
@@ -151,6 +163,7 @@ export function decodeSnapshot(entries: Readonly<Record<string, unknown>>): Deco
         system: meta.system,
         telemetry,
         auditLogs,
+        keyAuditLogs,
       },
     };
   } catch {

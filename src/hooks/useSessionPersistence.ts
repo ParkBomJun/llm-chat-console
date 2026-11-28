@@ -32,7 +32,8 @@ const sameParts = (a: SessionSnapshot | null, b: SessionSnapshot) =>
   a.selectedModelId === b.selectedModelId &&
   a.system === b.system &&
   a.telemetry === b.telemetry &&
-  a.auditLogs === b.auditLogs;
+  a.auditLogs === b.auditLogs &&
+  a.keyAuditLogs === b.keyAuditLogs;
 
 interface Options {
   store?: KeyValueStore;

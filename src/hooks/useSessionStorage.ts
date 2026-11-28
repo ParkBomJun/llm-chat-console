@@ -38,9 +38,11 @@ export function useSessionStorage(deps: SessionStorageDeps) {
       system: access.system,
       telemetry: telemetry.entries,
       auditLogs: audit.logs,
+      keyAuditLogs: audit.keyLogs,
     }),
     [
       access.system,
+      audit.keyLogs,
       audit.logs,
       conv.activeConversationId,
       conv.conversations,
@@ -72,6 +74,7 @@ export function useSessionStorage(deps: SessionStorageDeps) {
         ...conversations.flatMap((c) => [c.id, ...c.messages.map((m) => m.id)]),
         ...saved.telemetry.map((t) => t.id),
         ...saved.auditLogs.map((a) => a.id),
+        ...saved.keyAuditLogs.map((a) => a.id),
       ])
     );
     conv.hydrate({
@@ -87,7 +90,7 @@ export function useSessionStorage(deps: SessionStorageDeps) {
       new Date().toISOString()
     );
     telemetry.replace([...saved.telemetry, ...abortedRows]);
-    audit.replace(saved.auditLogs);
+    audit.replace(saved.auditLogs, saved.keyAuditLogs);
     access.setSystem(saved.system);
     return (
       abortedRows.length > 0 ||

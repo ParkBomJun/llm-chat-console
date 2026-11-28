@@ -26,6 +26,7 @@ const snapshot = (): SessionSnapshot => ({
   system: "You are terse.",
   telemetry: structuredClone(INITIAL_TELEMETRY),
   auditLogs: [audit],
+  keyAuditLogs: [],
 });
 
 async function saved(value = snapshot()) {
@@ -142,11 +143,32 @@ describe("읽을 수 없는 저장 내용", () => {
     const fresh = { ...snapshot(), conversations: [], activeConversationId: null };
     await persister.save(fresh);
 
-    expect([...store.entries.keys()].sort()).toEqual(["audit", "meta", "telemetry"]);
+    expect([...store.entries.keys()].sort()).toEqual([
+      "audit",
+      "keyAudit",
+      "meta",
+      "telemetry",
+    ]);
     expect(await createSessionPersister(store).load()).toMatchObject({
       status: "ok",
       snapshot: fresh,
     });
+  });
+});
+
+describe("키 보관 감사 기록", () => {
+  it("키 보관 감사 기록이 없는 예전 기록도 버전 1 그대로 읽는다", async () => {
+    const store = await saved();
+    store.entries.delete("keyAudit");
+    const result = await createSessionPersister(store).load();
+    expect(result).toMatchObject({ status: "ok", snapshot: { keyAuditLogs: [] } });
+  });
+
+  it("모양이 맞지 않는 키 보관 감사 기록은 corrupt다", async () => {
+    const store = await saved();
+    store.entries.set("keyAudit", [{ id: "keyaudit-1", timestamp: "t", action: "steal" }]);
+    const result = await createSessionPersister(store).load();
+    expect(result).toEqual({ status: "corrupt", persistenceEnabled: true });
   });
 });
 

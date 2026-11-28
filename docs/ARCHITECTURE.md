@@ -15,7 +15,7 @@ Anthropic과 Gemini 모델을 브라우저에서 직접 호출한다. 화면은 
 | `src/core/**` | 계약, 모델 정보, 비용 계산, 도구 정의, 제공자 어댑터. React와 무관 | Claude |
 | `src/core/types.ts` | 어댑터 계약 | Claude만 수정 |
 | `src/hooks/**` | core의 이벤트를 React 상태로 옮기는 접합부 | Claude |
-| `src/storage/**` | 대화와 측정 기록의 저장 계층. React와 무관 | Claude |
+| `src/storage/**` | 대화와 측정 기록의 저장 계층, API 키 보관함(암호화). React와 무관 | Claude |
 | `src/types/**` | 화면 상태 타입 | Claude |
 | `src/mock/**` | 초기 화면용 가짜 대화와 측정 데이터 | Claude |
 | `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | Claude (컴포넌트를 끼우고 훅 값을 넘기는 줄은 화면 작업자도 고친다. 범위는 AGENTS.md) |
@@ -366,6 +366,7 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
      │                         ├─ useToolTurns       도구 루프를 상태에 반영, 중단된 요청의 측정 행
      │                         ├─ useToolApproval    승인·거절 처리
      │                         ├─ useProviderKeyGuard 키가 바뀌면 그 키를 쓰던 턴을 끊음
+     │                         ├─ useKeyMemory       키 기억 방식, 보관함 잠금·해제 (아래 "키 기억")
      │                         └─ useSessionStorage  저장소에서 불러오기, 자동 저장
      │                              └─ useSessionPersistence ── src/storage
      └─ onProviderEvent로 어댑터 이벤트를 구독 (스크롤 따라가기)
@@ -388,9 +389,10 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
   도구 호출만 호출과 결과를 짝지어 넣는다.
 - mock 응답이 든 대화를 실제 모델로 보내게 되면 `sendsFakeHistory`가 true가
   된다.
-- `useProviderAccess`가 키를 React 상태로만 들고 있는다. 어떤 저장소에도
-  쓰지 않으며 새로 고치면 사라진다. 저장 계층이 받는 스냅숏에는 키가 들어갈
-  자리가 없다. 모델의 제공자가 `mock`이면 mock
+- `useProviderAccess`가 키를 React 상태로 들고 있는다. 이 훅은 어떤 저장소에도
+  쓰지 않는다. 새로 고친 뒤에도 키를 쓰게 하는 것은 사용자가 고른 방식에 따라
+  `useKeyMemory`가 한다(기본은 기억하지 않음, 아래 "키 기억"). 저장 계층이 받는
+  세션 스냅숏에는 키가 들어갈 자리가 없다. 모델의 제공자가 `mock`이면 mock
   어댑터를, `anthropic`이나 `gemini`이고 그 키가 있으면 해당 어댑터를 만든다.
   실제 제공자의 어댑터는 `@/core/real`(`src/core/real.ts`)로만 만들고, `@/core`는
   내보내지 않는다(아래 "데모 빌드").
@@ -412,7 +414,8 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
 ## 저장
 
 대화, 측정 행, 감사 로그, 시스템 프롬프트를 브라우저에 저장해 새로 고쳐도
-남게 한다. 서버나 외부 저장소는 쓰지 않는다. **API 키는 저장하지 않는다.**
+남게 한다. 서버나 외부 저장소는 쓰지 않는다. **API 키는 이 저장소에 넣지
+않는다.** 키를 기억하는 일은 다른 데이터베이스의 보관함이 한다(아래 "키 기억").
 
 ### 저장소 선택: IndexedDB
 
@@ -447,6 +450,7 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 | `conversation:<id>` | 대화 하나(`Conversation`). 메시지, 도구 호출과 결과, 원본 메시지, 대화별 선택 모델 |
 | `telemetry` | 측정 행 배열 |
 | `audit` | 감사 로그 배열 |
+| `keyAudit` | 키 보관 감사 기록 배열(`KeyAuditEntry`). 없으면 빈 배열로 읽는다 |
 | `settings` | `version`, `persistenceEnabled`(저장을 켰는지) |
 
 - **중단 행을 더할 때는 버전을 올리지 않았다(1 그대로).** 측정 행에 선택
@@ -476,7 +480,8 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 제공자별 테스트(`useChatSession.reload.test.ts`)가 새로 고친 경우와 아닌 경우의
 요청 본문이 같은지 비교한다.
 
-새로 고치면 사라지는 것은 키와 진행 중이던 요청뿐이다. 키는 다시 넣어야 한다.
+새로 고치면 사라지는 것은 키와 진행 중이던 요청뿐이다. 키는 다시 넣어야
+한다(키 기억 방식을 골랐으면 그 방식대로 돌아온다. 아래 "키 기억").
 
 ### 새로 고치던 시점에 진행 중이던 것
 
@@ -525,6 +530,106 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 | 전체 삭제 (`storage.eraseAll`) | 대화, 측정, 감사 로그, 시스템 프롬프트를 비운다 | 내용을 모두 지운다(설정만 남는다) | 처음 방문과 같다(예시 대화) |
 | 저장 끄기 (`storage.setPersistenceEnabled(false)`) | 그대로 | 내용을 모두 지우고 더 쓰지 않는다 | 예시 대화, 끈 설정은 유지 |
 | 저장 켜기 | 그대로 | 지금 상태를 바로 저장한다 | 그 상태 |
+
+## 키 기억
+
+API 키를 새로 고친 뒤에도 쓰게 한다. 방식은 전체에 하나이고 설정에서 고른다
+(`KeyMemoryMode`). 기본은 지금까지와 같은 `none`이다. 제공자별 키는 제공자 ID를
+이름으로 하는 묶음(`ProviderKeys`) 하나로 다루므로, 제공자가 늘어도 이 계층은
+고치지 않는다.
+
+| 방식 | 둘 곳 | 새로 고침 | 탭·브라우저를 닫으면 |
+| --- | --- | --- | --- |
+| `none` | 메모리(React 상태)만 | 사라진다 | 사라진다 |
+| `session` | `sessionStorage`의 `llm-chat-console:provider-keys` (`{ version: 1, keys }`, 평문) | 남는다 | 사라진다 |
+| `vault` | IndexedDB `llm-chat-console-keys`의 객체 저장소 `vault`, 키 `vault` (암호문) | 남는다(잠긴 채) | 남는다(잠긴 채) |
+
+- **다른 데이터베이스다.** 보관함과 방식 설정(`settings`: `{ version: 1, mode }`)은
+  대화·측정·감사 기록의 `llm-chat-console`과 다른 데이터베이스에 있다. 그래서
+  세션 형식의 버전, 전체 삭제, 저장 끄기, 기본 데이터 초기화, CSV 내보내기와
+  섞이지 않는다. 세션의 전체 삭제는 보관함을 지우지 않는다.
+- **어떤 방식이든 평문 키를 IndexedDB에 쓰지 않는다.** `session`의 평문은
+  `sessionStorage`에만 있다. 측정 행, 감사 기록, CSV, 오류, 콘솔에는 키가 들어갈
+  자리가 없다. 보관함 동작의 실패는 이유 코드(`VaultError`)로만 알린다.
+- 저장된 내용을 쓰고 읽는 길은 `src/storage/keyMemoryStore.ts`, 암호화는
+  `src/storage/keyVault.ts`, 상태와 동작은 `src/hooks/useKeyMemory.ts`다.
+
+### 보관함 형식 (버전 1)
+
+| 필드 | 값 |
+| --- | --- |
+| `version` | 1 (`VAULT_FORMAT_VERSION`) |
+| `kdf` | `{ name: "PBKDF2", hash: "SHA-256", iterations: 600000, salt }`. 솔트는 무작위 16바이트 |
+| `cipher` | `{ name: "AES-GCM", iv }`. IV는 무작위 12바이트(96비트), 암호화할 때마다 새로 만든다 |
+| `ciphertext` | `{ keys: { [제공자 ID]: 키 } }` JSON을 AES-GCM 256비트로 암호화한 것. 추가 인증 데이터로 `llm-chat-console/key-vault/v1`을 묶는다 |
+
+- 암호와 암호화 키는 저장하지 않는다. 암호에서 만든 키는 추출할 수 없는
+  `CryptoKey`(`extractable: false`)로 훅의 메모리(`useRef`)에만 있다.
+- 평문을 한 덩어리로 암호화하므로 어느 제공자의 키가 들어 있는지도 밖에서
+  보이지 않는다.
+- 반복 횟수와 솔트는 기록에 함께 있으므로, 나중에 횟수를 올려도 예전 보관함은
+  그 기록의 횟수로 연다. 새 횟수는 보관함을 만들거나 암호를 바꿀 때 들어간다.
+- 암호는 15자 이상(코드 포인트로 센다)이고 두 번 넣어 확인한다. 이 보관함은
+  암호 하나만으로 지키고, 보관함 파일을 가져간 사람이 오프라인으로 맞혀 보는
+  것을 막아야 하므로 단일 인증 수단의 기준을 따랐다.
+
+### 동작 (`useChatSession().keyMemory`)
+
+| 동작 | 하는 일 | 감사 기록 |
+| --- | --- | --- |
+| `setMode("none")` | sessionStorage와 보관함에 남은 것을 지운다. 메모리의 키는 그대로 쓴다 | `mode_change` |
+| `setMode("session")` | 지금 키를 sessionStorage에 쓰고 보관함을 지운다 | `mode_change` |
+| `createVault(암호, 확인)` | 새 솔트로 키를 만들어 지금 키를 암호화해 둔다. sessionStorage는 지운다 | `mode_change`, `vault_create` |
+| `unlock(암호)` | 연다. 메모리에 키가 없던 제공자에만 키를 넣는다. 틀리면 `wrong_passphrase`만 알린다 | `unlock` / `unlock_failed` |
+| `lock()` | 암호화 키와 메모리의 API 키를 버린다 | `lock` |
+| `changePassphrase(지금, 새, 확인)` | 지금 암호를 확인한 뒤 새 솔트·새 키로 다시 암호화한다 | `passphrase_change` |
+| `eraseStoredKeys()` | 보관함, sessionStorage, 메모리의 키를 지우고 `none`으로 돌아간다. 암호를 잊었을 때 쓰는 길이다(복구 방법은 없다) | `erase` |
+
+- 감사 기록(`keyAuditLogs`, `KeyAuditEntry`)에는 동작, 시각, 바뀌기 전후의
+  방식만 있다. 키, 암호, 제공자 이름은 남기지 않는다. 세션 저장소의 `keyAudit`에
+  저장되고, 도구 감사 로그와 함께 "모두 비우기"와 전체 삭제로 비워진다.
+- 열려 있는 동안 키가 바뀌면 같은 암호화 키로 새 IV를 써서 다시 암호화한다.
+  잠긴 동안 넣은 키는 메모리에만 있다가, 잠금 해제 때 보관함의 키와 합쳐 다시
+  암호화된다(메모리의 것이 이긴다).
+- **잠금 해제는 진행 중인 요청을 끊지 않는다.** 키가 없던 제공자에만 넣으므로
+  `useProviderKeyGuard`를 거치지 않는다. 잠그기와 지우기는 가드를 거쳐 키를
+  지우므로, 그 키를 쓰던 요청은 기존 동작대로 중단된다.
+- 보관함이 잠긴 동안에도 mock은 그대로 쓴다.
+- `vault`에서 `none`이나 `session`으로 바꾸면 보관함은 지워진다. 잠긴 채 바꾸면
+  그 안의 키는 잃는다.
+- 비동기 동작(만들기, 열기, 암호 바꾸기, 지우기)은 하나씩만 돈다(`busy`). 보관함
+  쓰기는 차례대로 한다.
+
+### 쓸 수 없는 환경
+
+`SubtleCrypto`는 안전한 주소에서만 있다. `keyMemory.vaultSupport`가
+`{ supported: false, reason }`이면 `vault`를 고를 수 없다.
+
+| `reason` | 경우 |
+| --- | --- |
+| `insecure_context` | `http://`로 연 LAN 주소 등(`localhost`, `127.0.0.1`, `https`는 안전하다) |
+| `no_webcrypto` | 브라우저에 WebCrypto가 없다 |
+| `storage_unavailable` | 보관함 데이터베이스를 열 수 없다(사생활 보호 모드 등). `session`은 고를 수 있다 |
+
+### 개발 서버 포트
+
+`npm run dev`와 `npm run start`는 포트 3417로 고정했다. 브라우저 저장 공간은
+출처(scheme, host, port)별로 나뉘므로, 같은 `localhost:3000`을 쓰는 다른 개발
+프로젝트와 대화 기록이나 기억한 키가 섞이지 않게 하려는 것이다. 예전 주소에
+쌓인 기록은 새 주소로 넘어오지 않는다(README).
+
+확인한 문서(2026-11-29):
+
+| 확인한 것 | 문서 |
+| --- | --- |
+| PBKDF2-HMAC-SHA256 권장 반복 횟수 600,000 | https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html |
+| 단일 인증 수단인 암호의 최소 길이 15자, 솔트 32비트 이상 | https://pages.nist.gov/800-63-4/sp800-63b/authenticators/ (3.1.1.2) |
+| AES-GCM IV는 96비트 권장, 같은 키로 다시 쓰지 않는다 | https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams |
+| `deriveKey`의 `extractable`이 false면 내보낼 수 없다 | https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveKey |
+| `SubtleCrypto`는 안전한 주소에서만 | https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto |
+| 안전한 주소: https, localhost, 127.0.0.0/8 (LAN의 http는 아니다) | https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts |
+| sessionStorage는 새로 고침에 남고 탭을 닫으면 지워진다. 출처와 탭별로 나뉜다 | https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage |
+| `next dev`, `next start`의 `--port` | 설치된 Next.js 16.4.6의 `node_modules/next/dist/docs/01-app/03-api-reference/06-cli/next.md` |
 
 ## 중단된 요청의 측정 행
 
@@ -601,6 +706,7 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 | --- | --- |
 | 키를 받는 통로 | `useProviderAccess.setProviderKey`가 아무 일도 하지 않는다. 키가 상태에 들어가지 않으므로 실제 모델이 목록에서 꺼진 채로 남는다 |
 | 어댑터 생성 | `adapterFactoryFor`가 데모에서는 mock 말고는 만들지 않는다 |
+| 키 기억 | `ChatConsole`이 데모에서는 키 저장소를 넘기지 않고, `useKeyMemory`도 데모면 저장소를 무시한다. `keyMemory.enabled`가 false이고 sessionStorage와 보관함을 읽지도 쓰지도 않는다 |
 | 번들 | `next.config.ts`가 `@/core/real`을 `src/core/real.demo.ts`로 바꿔 끼운다(`turbopack.resolveAlias`). 이 파일은 SDK를 가져오지 않고 어떤 제공자에도 어댑터를 주지 않는다. 그래서 두 SDK와 어댑터 코드가 번들에 들어가지 않는다 |
 | 결과물 검사 | `scripts/demo/check-bundle.mjs`가 `out/`의 모든 파일에서 제공자 API 주소(`api.anthropic.com`, `generativelanguage.googleapis.com`)와 SDK 표식을 찾고, 있으면 파일 이름을 알리며 실패한다 |
 
@@ -644,6 +750,7 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 ## 확인 명령
 
 ```bash
+npm run dev               # 개발 서버 (http://localhost:3417, 포트 고정. 아래 "키 기억")
 npm run lint
 npm test                  # 제품 테스트 뒤에 작업 흐름 테스트. 실제 API를 호출하지 않는다
 npm run build

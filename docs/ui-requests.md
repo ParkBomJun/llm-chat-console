@@ -72,6 +72,86 @@
   넣은 그대로 공개 사이트에 올라가므로 개인 정보가 든 파일, 다른 회사의
   로고처럼 쓸 권리가 분명하지 않은 파일은 넣지 않는다.
 
+## 4. 키 기억 설정과 잠금 해제 (`SettingsPanel.tsx`, 새 컴포넌트)
+
+16단계에서 API 키를 새로 고친 뒤에도 쓰게 하는 동작을 훅에 넣었다. 값과 함수는
+모두 `useChatSession()`의 `keyMemory`와 `keyAuditLogs`에 있다. 자세한 동작은
+`docs/ARCHITECTURE.md`의 "키 기억" 절에 있다.
+
+- **지금은 이렇게 보인다:** 고르는 칸이 없으므로 기본값 "저장 안 함"으로만
+  동작한다. 화면은 예전과 같다.
+- **데모 빌드에서는 아무것도 그리지 않는다.** `keyMemory.enabled`가 false면 이
+  절의 화면을 모두 숨긴다(`isDemo`가 true일 때도 false다).
+
+### 설정 화면
+
+| 그릴 것 | 쓸 값과 함수 |
+| --- | --- |
+| 방식 고르기(셋 중 하나): "저장 안 함"(기본), "탭 닫을 때까지", "암호로 잠가 저장" | `keyMemory.mode` (`"none"`, `"session"`, `"vault"`). 앞의 둘은 `keyMemory.setMode("none" \| "session")` |
+| "암호로 잠가 저장"을 고르면 암호 두 칸(입력, 확인)과 만들기 버튼 | `keyMemory.createVault(암호, 확인)` → `Promise<VaultResult>`. 최소 길이는 `keyMemory.minPassphraseLength`(15) |
+| 고를 수 없는 환경이면 그 선택지를 끄고 이유를 보여 준다 | `keyMemory.vaultSupport`가 `{ supported: false, reason }`. `insecure_context`: "https 주소나 localhost에서만 쓸 수 있습니다", `no_webcrypto`: 브라우저가 암호화를 지원하지 않음, `storage_unavailable`: 브라우저 저장소를 열 수 없음 |
+| 보관함이 열려 있을 때 "잠그기", "암호 바꾸기"(지금 암호, 새 암호, 확인) | `keyMemory.vaultState === "unlocked"`, `keyMemory.lock()`, `keyMemory.changePassphrase(지금, 새, 확인)` |
+| "이 브라우저에서 키 지우기" | `keyMemory.eraseStoredKeys()`. 보관함, sessionStorage, 메모리의 키를 지우고 "저장 안 함"으로 돌아간다. 누르기 전에 한 번 확인받는다 |
+| 진행 중 표시 | `keyMemory.busy`가 true면 버튼을 끈다(PBKDF2 계산에 수백 ms가 걸린다). `keyMemory.status`가 `"loading"`이면 고르는 칸을 끈다 |
+
+안내 문구로 넣을 것:
+- "탭 닫을 때까지": 새로 고쳐도 남고 탭을 닫으면 사라진다. 평문이라 이 페이지의
+  스크립트는 읽을 수 있다.
+- "암호로 잠가 저장": **암호를 잊으면 복구할 방법이 없다. "이 브라우저에서 키
+  지우기"로 지우고 키를 다시 넣는다.**
+- 보관함이 있는 채 "저장 안 함"이나 "탭 닫을 때까지"로 바꾸면 보관함이
+  지워진다. 잠긴 상태에서 바꾸면 그 안의 키는 잃는다. 바꾸기 전에 확인받는다.
+- 화면 문구에 제공자 API 주소를 글자로 적지 않는다(데모 빌드 검사에 걸린다).
+
+### 잠금 해제 화면
+
+| 그릴 것 | 쓸 값과 함수 |
+| --- | --- |
+| 앱을 열었을 때 보관함이 잠겨 있으면 잠금 해제 요청(암호 한 칸, 해제 버튼). 닫을 수 있어야 하고, 닫아도 mock은 쓸 수 있다 | `keyMemory.vaultState === "locked"`, `keyMemory.unlock(암호)` |
+| 보관함을 읽을 수 없으면 지우고 다시 넣으라는 안내 | `keyMemory.vaultState === "unreadable"`, `keyMemory.eraseStoredKeys()` |
+| 암호를 잊었을 때의 길 | 같은 화면에 "이 브라우저에서 키 지우기"와 복구 방법이 없다는 안내 |
+
+`VaultResult`는 `{ ok: true }` 또는 `{ ok: false, error }`다. `error`별 문구:
+
+| `error` | 문구 |
+| --- | --- |
+| `wrong_passphrase` | 암호가 틀렸다는 것만 알린다(남은 횟수, 힌트 없음) |
+| `too_short` | 최소 길이(`minPassphraseLength`)를 알린다 |
+| `mismatch` | 두 번 넣은 암호가 다르다 |
+| `unsupported` | 위 `vaultSupport.reason`의 문구 |
+| `unreadable` | 보관함을 읽을 수 없다. 지우고 다시 넣는다 |
+| `busy`, `invalid_state`, `vault_exists`, `storage_failed` | 잠시 뒤 다시 시도하라는 일반 문구 |
+
+- 암호 칸은 `type="password"`, `autocomplete="new-password"`(만들기·바꾸기)와
+  `"current-password"`(해제)를 쓴다. 입력한 암호는 결과를 받은 뒤 칸에서 지운다.
+- 암호와 키를 `console`이나 화면의 다른 곳에 내보내지 않는다.
+
+### 감사 기록
+
+`keyAuditLogs: KeyAuditEntry[]`(최신이 앞)는 도구 감사 로그(`auditLogs`)와 따로
+쌓인다. 항목은 `id`, `timestamp`, `action`, 그리고 `mode_change`·`erase`일 때
+`fromMode`, `toMode`다. 키와 암호는 들어 있지 않다.
+
+| `action` | 문구 예 |
+| --- | --- |
+| `mode_change` | 키 기억 방식: (fromMode) → (toMode) |
+| `vault_create` | 키 보관함을 만듦 |
+| `unlock` / `unlock_failed` | 잠금 해제 / 잠금 해제 실패(암호 틀림) |
+| `lock` | 잠금 |
+| `passphrase_change` | 보관함 암호를 바꿈 |
+| `erase` | 이 브라우저에서 키를 지움 |
+
+- 그릴 곳은 화면 쪽에서 정한다(도구 감사 로그 아래 등). `AuditLogList`에 그대로
+  섞으면 "자동 실행" 배지와 모델 표시가 맞지 않으므로 따로 그린다.
+- `ChatConsole.tsx`에서 `keyMemory`, `keyAuditLogs`를 구조 분해해 넘기는 줄은
+  화면 작업자가 고칠 수 있다(`AGENTS.md`의 "담당").
+
+### 개발 서버 주소
+
+`npm run dev`의 주소가 `http://localhost:3417`로 바뀌었다(포트 고정). 예전
+`localhost:3000`의 대화 기록은 넘어오지 않는다. 화면 캡처를 찍을 때도 새 주소를
+쓴다.
+
 ## 처리한 것 (`docs/core-requests.md`)
 
 | 요청 | 처리 |

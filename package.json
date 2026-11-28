@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --port 3417",
     "build": "next build",
     "build:demo": "node scripts/demo/build.mjs",
     "serve:demo": "node scripts/demo/serve.mjs",
-    "start": "next start",
+    "start": "next start --port 3417",
     "lint": "eslint",
     "test": "vitest run && vitest run --config vitest.workflow.config.mts",
     "test:product": "vitest run",

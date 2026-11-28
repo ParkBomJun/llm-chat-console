@@ -22,11 +22,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | --- | --- | --- | --- |
 | `src/core/**` | 어댑터 계약, 모델과 단가, 도구, 제공자 어댑터 | 코어 작업자 | `core` |
 | `src/hooks/**` | core의 이벤트를 React 상태로 옮기는 훅 | 코어 작업자 | `core` |
-| `src/storage/**` | 대화와 측정 기록의 저장 계층 | 코어 작업자 | `core` |
+| `src/storage/**` | 대화와 측정 기록의 저장 계층, API 키 보관함 | 코어 작업자 | `core` |
 | `src/types/**`, `src/mock/**` | 화면 상태 타입, 초기 예시 데이터 | 코어 작업자 | `core` |
 | `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | 코어 작업자 (연결하는 줄은 아래 예외) | `core` |
 | `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령, 데모 빌드와 검사, 차단 장치 | 코어 작업자 | `core` |
 | `next.config.ts` | 빌드 설정(데모 빌드의 정적 내보내기와 모듈 바꿔 끼우기) | 코어 작업자 | `core` |
+| `package.json`, `package-lock.json` | 의존성과 실행 명령(개발 서버 포트 포함) | 코어 작업자 | `core` |
 | `staticwebapp.config.json`, `.github/**` | 배포할 때의 응답 헤더, 배포 워크플로 | 코어 작업자 | `core` |
 | `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` (아래 예외 제외) | 문서와 규칙 | 코어 작업자 | `core` |
 | 나머지 `src/components/**` | 화면 컴포넌트와 그 테스트 | 화면 작업자 | `ui` |

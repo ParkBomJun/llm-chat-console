@@ -196,3 +196,31 @@ export interface AuditLogEntry {
   resolution: "auto" | "approved" | "rejected";
   note: string;
 }
+
+/**
+ * API 키를 기억하는 방식. 전체에 하나다.
+ * - none: 기억하지 않는다. 키는 메모리에만 있고 새로 고치면 사라진다.
+ * - session: 탭을 닫을 때까지 sessionStorage에 둔다.
+ * - vault: 암호로 잠가 IndexedDB의 보관함에 둔다.
+ */
+export type KeyMemoryMode = "none" | "session" | "vault";
+
+/** 키 기억 방식과 보관함에 한 일. 키와 암호는 어디에도 남기지 않는다. */
+export type KeyAuditAction =
+  | "mode_change"
+  | "vault_create"
+  | "unlock"
+  | "unlock_failed"
+  | "lock"
+  | "passphrase_change"
+  | "erase";
+
+/** 키 보관 감사 기록. 도구 감사 로그(AuditLogEntry)와 따로 쌓인다. 최신이 앞에 온다. */
+export interface KeyAuditEntry {
+  id: string;
+  timestamp: string;
+  action: KeyAuditAction;
+  /** mode_change에서 바뀌기 전과 뒤의 방식 */
+  fromMode?: KeyMemoryMode;
+  toMode?: KeyMemoryMode;
+}

@@ -2,6 +2,7 @@ import type {
   AuditLogEntry,
   ChatMessage,
   Conversation,
+  KeyAuditEntry,
   TelemetryEntry,
 } from "@/types/console";
 
@@ -163,6 +164,27 @@ export function isAuditLogEntry(v: unknown): v is AuditLogEntry {
     ].every(str) &&
     isDecision(v.decision) &&
     isResolution(v.resolution)
+  );
+}
+
+const isKeyMode = oneOf("none", "session", "vault");
+
+export function isKeyAuditEntry(v: unknown): v is KeyAuditEntry {
+  return (
+    isRec(v) &&
+    str(v.id) &&
+    str(v.timestamp) &&
+    oneOf(
+      "mode_change",
+      "vault_create",
+      "unlock",
+      "unlock_failed",
+      "lock",
+      "passphrase_change",
+      "erase"
+    )(v.action) &&
+    opt(v.fromMode, isKeyMode) &&
+    opt(v.toMode, isKeyMode)
   );
 }
 

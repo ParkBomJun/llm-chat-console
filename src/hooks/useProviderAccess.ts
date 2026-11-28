@@ -9,8 +9,9 @@ import { isDemoMode } from "./demoMode";
 type AdapterFactory = (mock: MockAdapterOptions) => ProviderAdapter;
 
 /**
- * 제공자 키와 시스템 프롬프트를 메모리(React 상태)로만 들고 있는다.
- * localStorage 같은 저장소에 쓰지 않으며, 새로 고치면 사라진다.
+ * 제공자 키와 시스템 프롬프트를 메모리(React 상태)로 들고 있는다.
+ * 이 훅은 어떤 저장소에도 쓰지 않는다. 새로 고친 뒤에도 키를 쓰게 하는 것은
+ * 사용자가 고른 방식에 따라 useKeyMemory가 한다(기본은 기억하지 않음).
  *
  * 데모 빌드에서는 키를 받지 않는다. 키를 넣으려 해도 상태에 들어가지 않으므로
  * 실제 모델이 목록에 나오지 않고, 실제 제공자의 어댑터도 만들어지지 않는다.
@@ -70,6 +71,8 @@ export function useProviderAccess() {
 
   return {
     isDemo,
+    /** 제공자 ID별 키. 키 기억(useKeyMemory)만 쓴다. 화면에 넘기지 않는다. */
+    keys,
     providersWithKey,
     availableModels,
     isModelAvailable,
