@@ -14,6 +14,7 @@
     "test:workflow": "vitest run --config vitest.workflow.config.mts",
     "setup": "node scripts/workflow/setup.mjs",
     "doctor": "node scripts/workflow/doctor.mjs",
+    "eol": "node scripts/workflow/eol.mjs",
     "audit:history": "node scripts/audit/scan-history.mjs",
     "sync": "node scripts/workflow/sync.mjs",
     "ship": "node scripts/workflow/ship.mjs",

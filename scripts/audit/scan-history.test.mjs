@@ -1,9 +1,16 @@
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { findKinds, KEY_SHAPES, pngTextChunks, scanHistory } from "./scan-history.mjs";
-import { cleanup, commitFile, git, makeRepo, setForbidden, withIsolatedGit } from "../workflow/testkit.mjs";
+import {
+  cleanup,
+  commitFile,
+  git,
+  makeRepo,
+  readText,
+  setForbidden,
+  withIsolatedGit,
+} from "../workflow/testkit.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // 진짜처럼 보이지 않게 조각을 이어 만든 키 형태
@@ -44,7 +51,7 @@ describe("기록 검사: 글에서 찾는 것", () => {
   });
 
   it("키 형태의 기준이 차단 장치(.githooks/scan.sh)와 같다", () => {
-    const hook = /KEY_SHAPES='([^']+)'/.exec(readFileSync(join(ROOT, ".githooks/scan.sh"), "utf8"))?.[1];
+    const hook = /KEY_SHAPES='([^']+)'/.exec(readText(join(ROOT, ".githooks/scan.sh")))?.[1];
 
     expect(KEY_SHAPES.source.replace(/\\\//g, "/")).toBe(hook);
   });

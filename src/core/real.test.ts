@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readTextFile } from "./providers/anthropic.testkit";
 import * as real from "./real";
 import * as demo from "./real.demo";
 
@@ -28,7 +28,7 @@ describe("실제 제공자 어댑터 모듈", () => {
   });
 
   it("데모용 모듈은 형 말고는 아무것도 가져오지 않는다", () => {
-    const source = readFileSync(join(here, "real.demo.ts"), "utf8");
+    const source = readTextFile(join(here, "real.demo.ts"));
     const imports = source.split("\n").filter((line) => /^\s*import\b/.test(line));
 
     expect(imports).toEqual(['import type { ProviderAdapter } from "./types";']);
@@ -36,7 +36,7 @@ describe("실제 제공자 어댑터 모듈", () => {
   });
 
   it("빌드 설정이 데모에서 바꿔 끼우는 대상이 이 파일들이다", () => {
-    const config = readFileSync(join(here, "../../next.config.ts"), "utf8");
+    const config = readTextFile(join(here, "../../next.config.ts"));
 
     expect(config).toContain('"@/core/real": "./src/core/real.demo.ts"');
     expect(config).toContain('process.env.NEXT_PUBLIC_DEMO_MODE === "1"');

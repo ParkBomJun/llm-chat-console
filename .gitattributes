@@ -1,4 +1,20 @@
-# 차단 장치는 sh로 돈다. Windows에서 받아도 줄 끝이 LF여야 실행된다.
+# 줄 끝은 저장소에서도 작업 폴더에서도 LF다. Windows에서 core.autocrlf가 켜져
+# 있어도 이 설정이 앞서므로 어느 클론에서나 같은 바이트로 받아진다.
+# 글자 파일인지는 git이 내용으로 판단한다(text=auto).
+# 이미 CRLF로 받아 둔 클론은 npm run eol로 다시 맞춘다.
+* text=auto eol=lf
+
+# 차단 장치는 sh로 돈다. 확장자가 없어도 글자 파일로 다룬다.
 .githooks/* text eol=lf
-# 테스트의 고정 응답. 어느 클론에서도 같은 바이트로 받아지게 줄 끝을 LF로 고정한다.
+# 테스트의 고정 응답. 빈 줄(\n\n)로 이벤트를 나누므로 반드시 LF여야 한다.
 src/core/providers/__fixtures__/** text eol=lf
+
+# 그림과 글꼴은 바꾸지 않는다.
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.woff binary
+*.woff2 binary

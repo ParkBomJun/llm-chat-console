@@ -31,6 +31,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` (아래 예외 제외) | 문서와 규칙 | 코어 작업자 | `core` |
 | 나머지 `src/components/**` | 화면 컴포넌트와 그 테스트 | 화면 작업자 | `ui` |
 | `src/app/**` | 라우트, 레이아웃, 전역 스타일 | 화면 작업자 | `ui` |
+| `public/**` | 화면이 쓰는 정적 파일(아이콘, 그림). 넣은 그대로 공개 사이트에 올라간다 | 화면 작업자 | `ui` |
 | `docs/core-requests.md`, `docs/screens/**` | 화면 작업자의 요청과 화면 캡처 | 화면 작업자 | `ui` |
 
 - 어댑터 계약(`src/core/types.ts`)은 코어 작업자만 고친다.
@@ -90,6 +91,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 소스 파일 하나는 300줄을 넘기지 않는다. 넘으면 나눈다.
 - `src/core/**`와 `src/storage/**`는 React, Next, DOM 전용 코드, 화면 컴포넌트를
   가져오지 않는다. 화면 쪽은 core를 `@/core`로만 가져온다.
+- 줄 끝은 LF다(`.gitattributes`). 테스트에서 저장소의 파일 내용을 읽을 때는
+  `readFileSync`를 직접 쓰지 않고 줄 끝을 맞추는 도구를 쓴다: `src`에서는
+  `@/core/providers/anthropic.testkit`의 `readTextFile`, `scripts`에서는
+  `scripts/workflow/testkit.mjs`의 `readText`. `npm run doctor`가 "추적 파일의
+  줄 끝"을 문제로 알리면 작업 폴더를 깨끗이 한 뒤 `npm run eol`을 실행한다.
 - Next.js 코드를 쓰기 전에는 이 파일 맨 위 구간의 안내를 따른다.
 - 끝내기 전에 `npm run lint`, `npm test`, `npm run build`, `npm run build:demo`를
   모두 돌린다. 데모 빌드는 공개 사이트에 올리는 mock 전용 빌드다. 화면 문구에

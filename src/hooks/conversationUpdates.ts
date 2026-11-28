@@ -102,27 +102,48 @@ export function applyProviderEvent(
   }
 }
 
+/** 중단된 대화의 목록 요약. 사유마다 다르다. */
+export const INTERRUPTED_SUMMARY: Record<InterruptReason, string> = {
+  user: "중단됨",
+  key_change: "키 변경으로 중단됨",
+  reload: "새로 고침으로 중단됨",
+};
+
+/** 응답을 받는 동안에만 맞는 목록 요약. 응답이 멈췄는데 남아 있으면 틀린 표시다. */
+export const IN_FLIGHT_SUMMARIES: readonly string[] = [
+  "진행 중",
+  "응답 생성 중",
+  "스트리밍 중",
+];
+
 /**
  * 진행 중이던 모든 응답을 중단으로 마무리한다. 본문은 받은 데까지 그대로 두고
- * 사유만 필드에 적는다.
+ * 사유만 필드에 적는다. 그 대화의 목록 요약도 중단으로 바꾼다("스트리밍 중"이
+ * 남지 않게). 바뀐 것이 없는 대화는 같은 객체를 돌려준다.
  */
 export function markInterrupted(
   conversations: Conversation[],
   reason: InterruptReason
 ): Conversation[] {
-  return conversations.map((conv) => ({
-    ...conv,
-    messages: conv.messages.map((m) =>
-      m.isWaitingFirstToken || m.isStreaming
-        ? {
-            ...m,
-            isWaitingFirstToken: false,
-            isStreaming: false,
-            interruptedBy: reason,
-          }
-        : m
-    ),
-  }));
+  return conversations.map((conv) => {
+    if (!conv.messages.some((m) => m.isWaitingFirstToken || m.isStreaming)) {
+      return conv;
+    }
+    return {
+      ...conv,
+      summaryTag: INTERRUPTED_SUMMARY[reason],
+      messages: conv.messages.map((m) =>
+        m.isWaitingFirstToken || m.isStreaming
+          ? {
+              ...m,
+              isWaitingFirstToken: false,
+              isStreaming: false,
+              interruptedBy: reason,
+            }
+          : m
+      ),
+    };
+  });
 }
 
 export function markErrorRetried(

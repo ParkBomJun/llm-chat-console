@@ -1,10 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { diagnose, isTooShort, readForbiddenEntries, readForbiddenList } from "./doctor.mjs";
 import { commitFile } from "./testkit.mjs";
-import { cleanup, git, makeRepo, setForbidden, withIsolatedGit, write } from "./testkit.mjs";
+import { cleanup, git, makeRepo, readText, setForbidden, withIsolatedGit, write } from "./testkit.mjs";
 
 const NOTEPAD_LIST = "﻿Hong-Gildong\r\n\r\n  second-secret \t\r\n# 설명\r\nthird secret\r\n";
 const leftovers = () => readdirSync(tmpdir()).filter((name) => name.startsWith("doctor-"));
@@ -51,7 +51,7 @@ describe("npm run doctor", () => {
     setForbidden(repo, NOTEPAD_LIST);
     // BOM을 떼지 않던 예전 검사기로 되돌려 본다. 첫 항목이 걸리지 않게 된다.
     const scan = join(repo, ".githooks", "scan.sh");
-    write(repo, ".githooks/scan.sh", readFileSync(scan, "utf8").replace('-e "1s/^$_bom//" ', ""));
+    write(repo, ".githooks/scan.sh", readText(scan).replace('-e "1s/^$_bom//" ', ""));
 
     const { ok, byName } = run(repo);
 

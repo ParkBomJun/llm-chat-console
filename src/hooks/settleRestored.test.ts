@@ -125,8 +125,45 @@ describe("불러온 대화의 중단 문구", () => {
     const { message: m, settled } = settle(message({ content: saved }));
 
     expect(m).toMatchObject({ content, interruptedBy: reason });
-    // 새로 고침으로 끊긴 것이 아니므로 대화의 요약은 그대로다.
-    expect(settled.summaryTag).toBe("응답 생성 중");
+    // 예전 버전은 중단한 뒤에도 받는 중이라는 요약을 남겼다. 사유에 맞게 고친다.
+    expect(settled.summaryTag).toBe(reason === "user" ? "중단됨" : "새로 고침으로 중단됨");
+  });
+
+  it.each([
+    ["user", "중단됨"],
+    ["key_change", "키 변경으로 중단됨"],
+    ["reload", "새로 고침으로 중단됨"],
+  ] as const)("중단된 응답인데 요약이 스트리밍 중으로 저장돼 있으면 고친다: %s", (reason, tag) => {
+    const conversation: Conversation = {
+      id: "c1",
+      title: "t",
+      summaryTag: "스트리밍 중",
+      updatedAt: "10:00",
+      selectedModelId: "claude-opus-5-5",
+      messages: [message({ content: "받던 글자", interruptedBy: reason })],
+    };
+
+    const [settled] = settleRestoredConversations([conversation], "11:00:00");
+
+    expect(settled.summaryTag).toBe(tag);
+    expect(settled.messages[0]).toBe(conversation.messages[0]);
+  });
+
+  it("받는 중이 아닌 요약과, 중단되지 않은 대화의 요약은 그대로 둔다", () => {
+    const done: Conversation = {
+      id: "c1",
+      title: "t",
+      summaryTag: "오류 복구 필요",
+      updatedAt: "10:00",
+      selectedModelId: "claude-opus-5-5",
+      messages: [message({ interruptedBy: "user" })],
+    };
+    const plain: Conversation = { ...done, id: "c2", summaryTag: "스트리밍 중", messages: [message({})] };
+
+    const settled = settleRestoredConversations([done, plain], "11:00:00");
+
+    expect(settled[0]).toBe(done);
+    expect(settled[1]).toBe(plain);
   });
 
   it("이미 사유가 적힌 응답은 문구만 떼고 사유를 바꾸지 않는다", () => {
