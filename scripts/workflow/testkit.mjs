@@ -1,6 +1,6 @@
 // 임시 저장소를 만들어 차단 장치와 명령을 시험하는 도구.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,7 +85,13 @@ export function makeRepo({ email = GOOD_EMAIL } = {}) {
   git(repo, ["config", "user.email", GOOD_EMAIL]);
   git(repo, ["config", "core.autocrlf", "false"]);
   git(repo, ["remote", "add", "origin", origin]);
+  // 훅을 옮긴 뒤 줄 끝을 LF로 맞춘다(실행 권한은 복사한 그대로 남는다). 이
+  // 클론에 CRLF로 받아져 있어도 임시 저장소에서는 배포되는 모양(LF)으로 돈다.
   cpSync(join(REPO_ROOT, ".githooks"), join(repo, ".githooks"), { recursive: true });
+  for (const name of readdirSync(join(repo, ".githooks"))) {
+    const path = join(repo, ".githooks", name);
+    writeFileSync(path, readText(path));
+  }
   git(repo, ["config", "core.hooksPath", ".githooks"]);
   git(repo, ["add", "."]);
   git(repo, ["commit", "-m", "init"]);
