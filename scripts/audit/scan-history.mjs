@@ -2,12 +2,14 @@
 // 모든 브랜치와 태그의 커밋(작성자, 메시지)과 그 안의 모든 파일 내용(지워진
 // 파일과 예전 판 포함)에서 키 형태, 개인 이메일, 로컬 경로, 개인 금지 목록의
 // 문자열을 찾는다. 걸린 문자열은 출력하지 않고 종류와 위치만 알린다.
+// 그림 파일은 메타데이터가 들어갈 수 있는 부분만 본다(image-metadata.mjs).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { git, gitPath } from "../workflow/lib.mjs";
 import { readForbiddenEntries } from "../workflow/doctor.mjs";
+import { imageMetadata } from "./image-metadata.mjs";
 
 /** .githooks/scan.sh의 KEY_SHAPES와 같은 모양이다(테스트가 둘을 견준다). */
 export const KEY_SHAPES =
@@ -47,21 +49,6 @@ export function findKinds(text, forbidden = []) {
   return kinds;
 }
 
-/** PNG에 글자를 담는 조각(tEXt, zTXt, iTXt, eXIf)이 있으면 그 이름들 */
-export function pngTextChunks(bytes) {
-  const found = [];
-  let offset = 8;
-  while (offset + 8 <= bytes.length) {
-    const length = bytes.readUInt32BE(offset);
-    const type = bytes.toString("latin1", offset + 4, offset + 8);
-    if (["tEXt", "zTXt", "iTXt", "eXIf"].includes(type)) found.push(type);
-    offset += 12 + length;
-  }
-  return found;
-}
-
-const isPng = (bytes) => bytes.length > 8 && bytes.readUInt32BE(0) === 0x89504e47;
-
 /** 모든 브랜치와 태그에서 닿는 파일 내용(blob)을 한 번씩 읽는다. */
 function* allBlobs(cwd) {
   const listed = git(["rev-list", "--all", "--objects"], { cwd }).stdout.split("\n");
@@ -88,6 +75,32 @@ function* allBlobs(cwd) {
     }
     offset = start + length + 1;
   }
+}
+
+/**
+ * 파일 하나의 내용을 검사한다.
+ * - 그림(PNG, JPEG, GIF, WebP, ICO)은 압축된 화소 데이터를 글자로 훑지 않는다.
+ *   아무 바이트나 나올 수 있어 우연히 이메일 같은 모양이 걸리기 때문이다.
+ *   메타데이터가 들어갈 수 있는 부분만 보고, 그런 부분이 있으면 종류를 알리고
+ *   그 안의 글자를 같은 기준으로 검사한다.
+ * - 그 밖의 파일은 전체를 글자로 읽어 검사한다.
+ */
+export function scanContent(path, bytes, forbidden = [], stats = { images: 0 }) {
+  const metadata = imageMetadata(bytes);
+  if (metadata === null) {
+    return findKinds(bytes.toString("latin1"), forbidden).map((kind) => ({ where: path, kind }));
+  }
+  stats.images += 1;
+  const problems = [];
+  for (const kind of new Set(metadata.map((part) => part.kind))) {
+    problems.push({ where: path, kind: `그림에 메타데이터(${kind})가 들어 있음` });
+  }
+  for (const part of metadata) {
+    for (const kind of findKinds(part.text, forbidden)) {
+      problems.push({ where: path, kind: `${kind} (그림의 ${part.kind} 안)` });
+    }
+  }
+  return problems;
 }
 
 /** 기록을 훑어 문제 목록을 돌려준다. 각 항목은 { where, kind }다. */
@@ -132,16 +145,7 @@ export function scanHistory({ cwd = process.cwd() } = {}) {
     for (const kind of findKinds(path, forbidden)) {
       problems.push({ where: `파일 이름 ${path}`, kind });
     }
-    if (isPng(bytes)) {
-      stats.images += 1;
-      for (const chunk of new Set(pngTextChunks(bytes))) {
-        problems.push({ where: path, kind: `PNG에 글자 정보(${chunk})가 들어 있음` });
-      }
-    }
-    // 그림 같은 이진 파일도 글자로 읽어 본다(메타데이터에 경로가 들어갈 수 있다).
-    for (const kind of findKinds(bytes.toString("latin1"), forbidden)) {
-      problems.push({ where: path, kind });
-    }
+    problems.push(...scanContent(path, bytes, forbidden, stats));
   }
   return { problems, stats };
 }
