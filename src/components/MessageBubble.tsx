@@ -1,12 +1,14 @@
 "use client";
 
 import { getModelById } from "@/core";
-import type { ChatMessage, ModelId } from "@/types/console";
+import type { ChatMessage, InterruptReason, ModelId } from "@/types/console";
 import { ConsoleNoticeCard } from "./ConsoleNoticeCard";
 import { ErrorNoticeCard } from "./ErrorNoticeCard";
 import {
   IconBot,
   IconCheckCircle,
+  IconCircleOff,
+  IconKey,
   IconLoader,
   IconRotateCcw,
   IconUser,
@@ -30,17 +32,41 @@ interface MessageBubbleProps {
   onRetry: (messageId: string, retryPrompt: string) => void;
 }
 
-const RELOAD_TAIL_SUFFIX = "\n\n*(새로 고침으로 스트리밍이 중단되었습니다.)*";
-const RELOAD_EMPTY_NOTICE =
-  "*(첫 글자 수신 전 새로 고침으로 요청이 중단되었습니다.)*";
-
-function stripReloadSuffix(content: string, isReloadInterrupted: boolean): string {
-  if (!isReloadInterrupted) return content;
-  if (content === RELOAD_EMPTY_NOTICE) return "";
-  if (content.endsWith(RELOAD_TAIL_SUFFIX)) {
-    return content.slice(0, -RELOAD_TAIL_SUFFIX.length);
+function describeInterruption(reason: InterruptReason, hasContent: boolean) {
+  if (reason === "key_change") {
+    return {
+      headerLabel: "키 변경으로 중단됨",
+      note: hasContent
+        ? "API 키가 바뀌어 응답이 중단되었습니다."
+        : "첫 글자 수신 전에 API 키가 바뀌어 응답이 중단되었습니다.",
+    };
   }
-  return content;
+  if (reason === "reload") {
+    return {
+      headerLabel: "새로 고침으로 중단됨",
+      note: hasContent
+        ? "새로 고침으로 스트리밍이 중단되어 받은 구간까지만 복원되었습니다."
+        : "첫 글자 수신 전에 새로 고침으로 응답이 중단되었습니다.",
+    };
+  }
+  return {
+    headerLabel: "응답 중단됨",
+    note: hasContent
+      ? "응답을 중단했습니다."
+      : "첫 글자 수신 전에 응답을 중단했습니다.",
+  };
+}
+
+function InterruptionIcon({
+  reason,
+  className,
+}: {
+  reason: InterruptReason;
+  className?: string;
+}) {
+  if (reason === "reload") return <IconRotateCcw className={className} />;
+  if (reason === "key_change") return <IconKey className={className} />;
+  return <IconCircleOff className={className} />;
 }
 
 /**
@@ -128,21 +154,27 @@ export function MessageBubble({
     );
   }
 
-  if (msg.loopStop || msg.keyRequired) {
-    return <ConsoleNoticeCard msg={msg} onOpenSettings={onOpenSettings} />;
+  // 키 재입력 안내는 승인 카드 내부와 입력창 상단 한 줄에만 남겨 중복을 없앤다.
+  if (msg.keyRequired) {
+    return null;
+  }
+
+  if (msg.loopStop) {
+    return <ConsoleNoticeCard msg={msg} />;
   }
 
   const effectiveModelId = msg.modelId ?? selectedModelId;
   const modelInfo = getModelById(effectiveModelId);
   const isMockModel = modelInfo.provider === "mock";
   const toolCalls = msg.toolCalls ?? [];
-  const isReloadInterrupted = msg.interruptedBy === "reload";
-  const cleanedContent = stripReloadSuffix(msg.content, isReloadInterrupted);
+  const hasContent = msg.content.length > 0;
+  const interruption = msg.interruptedBy
+    ? describeInterruption(msg.interruptedBy, hasContent)
+    : null;
   const blockedProviderId = approvalBlockedProviders?.includes(modelInfo.provider)
     ? modelInfo.provider
     : undefined;
 
-  /* 모델 응답: 테두리·배경 없이 본문처럼 표시하고 모델명·시각은 작은 글씨 한 줄로 표시 */
   return (
     <article
       aria-label={`${effectiveModelId} 응답 메시지`}
@@ -166,10 +198,13 @@ export function MessageBubble({
             스트리밍 출력 중
           </span>
         ) : null}
-        {isReloadInterrupted ? (
+        {msg.interruptedBy && interruption ? (
           <span className="inline-flex items-center gap-1 font-semibold text-[var(--amber-ink)]">
-            <IconRotateCcw className="h-3 w-3 shrink-0" />
-            새로 고침으로 중단됨
+            <InterruptionIcon
+              reason={msg.interruptedBy}
+              className="h-3 w-3 shrink-0"
+            />
+            {interruption.headerLabel}
           </span>
         ) : null}
       </header>
@@ -199,25 +234,23 @@ export function MessageBubble({
         </div>
       ) : null}
 
-      {cleanedContent ? (
-        <MessageContent
-          content={cleanedContent}
-          isStreaming={msg.isStreaming}
-        />
+      {hasContent ? (
+        <MessageContent content={msg.content} isStreaming={msg.isStreaming} />
       ) : null}
 
-      {isReloadInterrupted ? (
+      {msg.interruptedBy && interruption ? (
         <div
           role="note"
-          aria-label="새로 고침 중단 안내"
-          className="mt-2 flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg-secondary)]"
+          aria-label="응답 중단 안내"
+          className={`${
+            hasContent ? "mt-2 " : ""
+          }flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg-secondary)]`}
         >
-          <IconRotateCcw className="h-3.5 w-3.5 shrink-0 text-[var(--amber-ink)]" />
-          <span>
-            {cleanedContent
-              ? "새로 고침으로 스트리밍이 중단되어 받은 구간까지만 복원되었습니다."
-              : "첫 글자 수신 전 새로 고침으로 요청이 중단되었습니다."}
-          </span>
+          <InterruptionIcon
+            reason={msg.interruptedBy}
+            className="h-3.5 w-3.5 shrink-0 text-[var(--amber-ink)]"
+          />
+          <span>{interruption.note}</span>
         </div>
       ) : null}
 

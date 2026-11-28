@@ -49,6 +49,8 @@ export function ChatConsole() {
   // 저장된 내용을 읽는 동안에는 빈 화면이 잠깐 비치지 않게 본문을 가린다.
   const isRestoring = session.storage.status === "loading";
   const {
+    isDemo,
+    repositoryUrl,
     conversations,
     activeConversation,
     activeConversationId,
@@ -141,6 +143,8 @@ export function ChatConsole() {
         auditLogCount={auditLogs.length}
         selectedProvider={selectedModel.provider}
         providersWithKey={providersWithKey}
+        isDemo={isDemo}
+        repositoryUrl={repositoryUrl}
         leftDrawerOpen={leftDrawerOpen}
         rightDrawerOpen={rightDrawerOpen}
         settingsOpen={settingsOpen}
@@ -158,6 +162,8 @@ export function ChatConsole() {
         onSetProviderKey={setProviderKey}
         storage={storage}
         isGenerating={isGenerating}
+        isDemo={isDemo}
+        repositoryUrl={repositoryUrl}
       />
 
       {/* 본문 3단 레이아웃 */}
@@ -211,6 +217,8 @@ export function ChatConsole() {
             onSubmit={() => handleSend(draft)}
             onStop={session.stop}
             isGenerating={isGenerating}
+            isDemo={isDemo}
+            repositoryUrl={repositoryUrl}
             selectedModelId={selectedModelId}
             sendsFakeHistory={sendsFakeHistory}
             messages={activeConversation?.messages}

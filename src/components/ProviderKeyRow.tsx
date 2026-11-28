@@ -21,14 +21,18 @@ interface ProviderKeyRowProps {
   provider: ProviderInfo;
   hasKey: boolean;
   isGenerating: boolean;
+  isDemo?: boolean;
+  repositoryUrl?: string | null;
   onSetProviderKey: (providerId: string, key: string | null) => void;
 }
 
-/** 제공자 한 곳의 API 키 입력·보기 전환·적용·지우기 행 */
+/** 제공자 한 곳의 API 키 입력·보기 전환·적용·지우기 행 (데모에서는 안내로 대체) */
 export function ProviderKeyRow({
   provider,
   hasKey,
   isGenerating,
+  isDemo = false,
+  repositoryUrl = null,
   onSetProviderKey,
 }: ProviderKeyRowProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -84,10 +88,17 @@ export function ProviderKeyRow({
           <p className="mt-1 text-xs text-[var(--fg-muted)]">
             연동 모델: {models.map((m) => m.name).join(", ")}
           </p>
-          <p className="text-xs text-[var(--fg-muted)]">{hint}</p>
+          {!isDemo ? (
+            <p className="text-xs text-[var(--fg-muted)]">{hint}</p>
+          ) : null}
         </div>
 
-        {hasKey ? (
+        {isDemo ? (
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)]">
+            <IconCircleOff className="h-3.5 w-3.5 shrink-0" />
+            로컬 실행 전용
+          </span>
+        ) : hasKey ? (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--teal-ink)]">
             <IconCheckCircle className="h-3.5 w-3.5 shrink-0" />
             키 등록됨 (메모리 보관)
@@ -100,94 +111,116 @@ export function ProviderKeyRow({
         )}
       </div>
 
-      {/* 브라우저 비밀번호 관리자가 자격 증명 폼으로 감지하지 않도록 form/password 조합을 쓰지 않는다 */}
-      <div className="mt-3 flex flex-col gap-2">
-        <label
-          htmlFor={`provider-key-${provider.id}`}
-          className="text-xs font-semibold text-[var(--fg-secondary)]"
-        >
-          {provider.name} API 키 입력
-        </label>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <input
-              ref={inputRef}
-              id={`provider-key-${provider.id}`}
-              type="text"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              onChange={(e) => setHasDraft(e.target.value.trim().length > 0)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  handleApply();
-                }
-              }}
-              placeholder={
-                hasKey
-                  ? "•••••••••••• (새 키 입력 시 교체)"
-                  : "API 키 입력 (기본 가림 표시)"
-              }
-              className={`w-full rounded-md border border-[var(--border-card)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] ${
-                revealed ? "" : "masked-secret-input"
-              }`}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={revealed}
-              onClick={() => setRevealed((prev) => !prev)}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-card)] cursor-pointer"
-            >
-              {revealed ? (
-                <>
-                  <IconEyeOff className="h-3.5 w-3.5 shrink-0" />
-                  <span>가리기</span>
-                </>
-              ) : (
-                <>
-                  <IconEye className="h-3.5 w-3.5 shrink-0" />
-                  <span>보기</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              disabled={!hasDraft}
-              onClick={handleApply}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <IconKey className="h-3.5 w-3.5 shrink-0" />
-              <span>키 적용</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={!hasKey && !hasDraft}
-              onClick={handleClear}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <IconTrash className="h-3.5 w-3.5 shrink-0" />
-              <span>지우기</span>
-            </button>
-          </div>
+      {isDemo ? (
+        <div className="mt-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs leading-relaxed text-[var(--fg-secondary)]">
+          <span>
+            이 데모에서는 API 키를 받지 않습니다. 실제 모델은 내려받아 로컬에서
+            실행하면 쓸 수 있습니다.
+          </span>
+          {repositoryUrl ? (
+            <>
+              {" "}
+              <a
+                href={repositoryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[var(--accent-primary)] underline underline-offset-2"
+              >
+                저장소 보기 ↗
+              </a>
+            </>
+          ) : null}
         </div>
+      ) : (
+        /* 브라우저 비밀번호 관리자가 자격 증명 폼으로 감지하지 않도록 form/password 조합을 쓰지 않는다 */
+        <div className="mt-3 flex flex-col gap-2">
+          <label
+            htmlFor={`provider-key-${provider.id}`}
+            className="text-xs font-semibold text-[var(--fg-secondary)]"
+          >
+            {provider.name} API 키 입력
+          </label>
 
-        {isGenerating ? (
-          <p className="inline-flex items-center gap-1 text-xs font-medium text-[var(--amber-ink)]">
-            <IconAlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              응답을 받는 중에 키를 바꾸거나 지우면 받고 있는 응답이 중단됩니다.
-            </span>
-          </p>
-        ) : null}
-      </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <input
+                ref={inputRef}
+                id={`provider-key-${provider.id}`}
+                type="text"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                onChange={(e) => setHasDraft(e.target.value.trim().length > 0)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    handleApply();
+                  }
+                }}
+                placeholder={
+                  hasKey
+                    ? "•••••••••••• (새 키 입력 시 교체)"
+                    : "API 키 입력 (기본 가림 표시)"
+                }
+                className={`w-full rounded-md border border-[var(--border-card)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] ${
+                  revealed ? "" : "masked-secret-input"
+                }`}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={revealed}
+                onClick={() => setRevealed((prev) => !prev)}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-card)] cursor-pointer"
+              >
+                {revealed ? (
+                  <>
+                    <IconEyeOff className="h-3.5 w-3.5 shrink-0" />
+                    <span>가리기</span>
+                  </>
+                ) : (
+                  <>
+                    <IconEye className="h-3.5 w-3.5 shrink-0" />
+                    <span>보기</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={!hasDraft}
+                onClick={handleApply}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <IconKey className="h-3.5 w-3.5 shrink-0" />
+                <span>키 적용</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!hasKey && !hasDraft}
+                onClick={handleClear}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <IconTrash className="h-3.5 w-3.5 shrink-0" />
+                <span>지우기</span>
+              </button>
+            </div>
+          </div>
+
+          {isGenerating ? (
+            <p className="inline-flex items-center gap-1 text-xs font-medium text-[var(--amber-ink)]">
+              <IconAlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                응답을 받는 중에 키를 바꾸거나 지우면 받고 있는 응답이 중단됩니다.
+              </span>
+            </p>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

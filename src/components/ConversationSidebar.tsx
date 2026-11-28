@@ -52,10 +52,19 @@ function StatusChip({ conversation }: { conversation: Conversation }) {
     );
   }
 
+  const isStreamingNow = conversation.messages.some(
+    (m) => m.isStreaming || m.isWaitingFirstToken
+  );
+  const lastAssistant = [...conversation.messages]
+    .reverse()
+    .find((m) => m.role === "assistant" && !m.localOnly);
+  const displayTag =
+    !isStreamingNow && lastAssistant?.interruptedBy
+      ? "응답 중단됨"
+      : conversation.summaryTag;
+
   return (
-    <span className="text-[11px] text-[var(--fg-muted)]">
-      {conversation.summaryTag}
-    </span>
+    <span className="text-[11px] text-[var(--fg-muted)]">{displayTag}</span>
   );
 }
 

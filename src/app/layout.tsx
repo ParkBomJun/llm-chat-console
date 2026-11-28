@@ -17,9 +17,9 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "다중 LLM 라우팅 콘솔 | 가상 계측 워크벤치",
+  title: "다중 LLM 채팅 콘솔",
   description:
-    "여러 가상 LLM 모델을 선택해 스트리밍 응답, 도구 승인, 요청별 토큰·비용·지연 측정값을 점검하는 프론트엔드 콘솔",
+    "여러 LLM 모델을 골라 대화하면서 요청마다 토큰 수, 캐시 사용량, 비용, 첫 글자 도달 시간(TTFT)을 측정하는 브라우저 전용 채팅 콘솔",
 };
 
 const THEME_INIT_SCRIPT = `

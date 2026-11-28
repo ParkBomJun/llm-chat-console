@@ -17,6 +17,8 @@ interface ChatComposerProps {
   onSubmit: () => void;
   onStop: () => void;
   isGenerating: boolean;
+  isDemo?: boolean;
+  repositoryUrl?: string | null;
   selectedModelId: ModelId;
   sendsFakeHistory?: boolean;
   messages?: readonly ChatMessage[];
@@ -41,6 +43,8 @@ export function ChatComposer({
   onSubmit,
   onStop,
   isGenerating,
+  isDemo = false,
+  repositoryUrl = null,
   selectedModelId,
   sendsFakeHistory = false,
   messages,
@@ -66,9 +70,9 @@ export function ChatComposer({
   const selectedProviderName = getProviderInfo(selectedModel.provider).name;
   const isMockSelected = selectedModel.provider === "mock";
 
-  // 마지막 실제 응답이 키가 필요한 제공자인데 현재 그 키가 없는 경우 안내
+  // 마지막 실제 응답이 키가 필요한 제공자인데 현재 그 키가 없는 경우 입력창 위 한 줄 안내 (데모 제외)
   const missingKeyProviderForResume = useMemo(() => {
-    if (!messages || messages.length === 0) return null;
+    if (isDemo || !messages || messages.length === 0) return null;
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i];
       if (m.role === "assistant" && !m.localOnly && m.modelId) {
@@ -84,7 +88,7 @@ export function ChatComposer({
       }
     }
     return null;
-  }, [messages, providersWithKey]);
+  }, [isDemo, messages, providersWithKey]);
 
   const disabledNames = disabledGroups.map((g) => g.title).join(", ");
   const helperSummary = isMockSelected
@@ -185,6 +189,7 @@ export function ChatComposer({
             selectedModelId={selectedModelId}
             isMockSelected={isMockSelected}
             isGenerating={isGenerating}
+            isDemo={isDemo}
             canSubmit={draft.trim().length > 0}
             simulationMode={simulationMode}
             onModelChange={onModelChange}
@@ -193,24 +198,43 @@ export function ChatComposer({
           />
         </div>
 
-        {/* 한 줄로 합친 도움말 및 키 미설정 안내 */}
-        <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-[var(--fg-muted)]">
-          <p className="min-w-0 truncate">
-            {disabledGroups.length > 0
-              ? `${helperSummary} · ${disabledNames} 모델 비활성: API 키가 설정되지 않았습니다.`
-              : `${helperSummary} · Shift+Enter 줄바꿈`}
-          </p>
-          {disabledGroups.length > 0 ? (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent-primary)] underline underline-offset-2 cursor-pointer"
-            >
-              <IconKey className="h-3 w-3 shrink-0" />
-              <span>API 키 설정</span>
-            </button>
-          ) : null}
-        </div>
+        {/* 한 줄 도움말: 데모일 때는 로컬 실행 안내와 저장소 링크, 아닐 때는 기존 키 안내 */}
+        {isDemo ? (
+          <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-[var(--fg-muted)]">
+            <p className="min-w-0 truncate">
+              Enter 전송 · 데모(mock 전용) · 실제 모델({disabledNames})은 내려받아
+              로컬에서 실행하면 쓸 수 있습니다.
+            </p>
+            {repositoryUrl ? (
+              <a
+                href={repositoryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 font-semibold text-[var(--accent-primary)] underline underline-offset-2"
+              >
+                저장소 열기 ↗
+              </a>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-[var(--fg-muted)]">
+            <p className="min-w-0 truncate">
+              {disabledGroups.length > 0
+                ? `${helperSummary} · ${disabledNames} 모델 비활성: API 키가 설정되지 않았습니다.`
+                : `${helperSummary} · Shift+Enter 줄바꿈`}
+            </p>
+            {disabledGroups.length > 0 ? (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent-primary)] underline underline-offset-2 cursor-pointer"
+              >
+                <IconKey className="h-3 w-3 shrink-0" />
+                <span>API 키 설정</span>
+              </button>
+            ) : null}
+          </div>
+        )}
       </form>
     </div>
   );

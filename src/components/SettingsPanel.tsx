@@ -16,9 +16,11 @@ interface SettingsPanelProps {
   onSetProviderKey: (provider: string, key: string | null) => void;
   storage?: StorageControlHandle;
   isGenerating?: boolean;
+  isDemo?: boolean;
+  repositoryUrl?: string | null;
 }
 
-/** 제공자별 API 키 및 브라우저 저장 설정 패널 (4px 배수 여백) */
+/** 제공자별 API 키 및 브라우저 저장 설정 패널 (데모 모드에서는 키 입력 대신 안내 표시) */
 export function SettingsPanel({
   open,
   onClose,
@@ -26,6 +28,8 @@ export function SettingsPanel({
   onSetProviderKey,
   storage,
   isGenerating = false,
+  isDemo = false,
+  repositoryUrl = null,
 }: SettingsPanelProps) {
   useEffect(() => {
     if (!open) return;
@@ -56,7 +60,11 @@ export function SettingsPanel({
         <header className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3">
           <div className="flex items-center gap-2">
             <IconKey className="h-4 w-4 text-[var(--accent-primary)]" />
-            <h2 className="text-sm font-bold">설정 · API 키 및 브라우저 저장</h2>
+            <h2 className="text-sm font-bold">
+              {isDemo
+                ? "설정 · 데모 안내 및 브라우저 저장"
+                : "설정 · API 키 및 브라우저 저장"}
+            </h2>
           </div>
           <button
             type="button"
@@ -77,13 +85,38 @@ export function SettingsPanel({
           >
             <div className="flex items-center gap-2 font-semibold text-[var(--amber-ink)]">
               <IconShieldAlert className="h-4 w-4 shrink-0" />
-              <span>API 키 메모리 전용 보관 안내</span>
+              <span>
+                {isDemo
+                  ? "mock 전용 공개 데모 안내"
+                  : "API 키 메모리 전용 보관 안내"}
+              </span>
             </div>
-            <p className="mt-1">
-              키는 이 탭의 메모리에만 있고 새로고침하면 사라집니다.
-              localStorage·IndexedDB·쿠키·URL에 저장되지 않으며, 요청 시 브라우저에서 각
-              제공자 API로 직접 전송됩니다.
-            </p>
+            {isDemo ? (
+              <p className="mt-1">
+                이 데모에서는 API 키를 받지 않으며 외부로 나가는 요청이 없습니다.
+                응답과 측정값은 브라우저 안에서 만든 가짜입니다. 실제 모델은
+                내려받아 로컬에서 실행하면 쓸 수 있습니다.
+                {repositoryUrl ? (
+                  <>
+                    {" "}
+                    <a
+                      href={repositoryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[var(--accent-primary)] underline underline-offset-2"
+                    >
+                      저장소 열기 ↗
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            ) : (
+              <p className="mt-1">
+                키는 이 탭의 메모리에만 있고 새로고침하면 사라집니다.
+                localStorage·IndexedDB·쿠키·URL에 저장되지 않으며, 요청 시
+                브라우저에서 각 제공자 API로 직접 전송됩니다.
+              </p>
+            )}
           </div>
 
           <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 text-xs">
@@ -112,6 +145,8 @@ export function SettingsPanel({
               provider={provider}
               hasKey={providersWithKey.includes(provider.id)}
               isGenerating={isGenerating}
+              isDemo={isDemo}
+              repositoryUrl={repositoryUrl}
               onSetProviderKey={onSetProviderKey}
             />
           ))}

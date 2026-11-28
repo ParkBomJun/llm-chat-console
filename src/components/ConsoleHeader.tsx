@@ -7,6 +7,7 @@ import {
   IconCheckCircle,
   IconKey,
   IconPanelLeft,
+  IconSparkles,
   IconTerminal,
 } from "./Icons";
 import { ThemeSwitcher } from "./ThemeSwitcher";
@@ -17,6 +18,8 @@ interface ConsoleHeaderProps {
   auditLogCount: number;
   selectedProvider: string;
   providersWithKey: readonly string[];
+  isDemo?: boolean;
+  repositoryUrl?: string | null;
   leftDrawerOpen: boolean;
   rightDrawerOpen: boolean;
   settingsOpen: boolean;
@@ -27,13 +30,18 @@ interface ConsoleHeaderProps {
   onThemeChange: (next: ThemePreference) => void;
 }
 
-/** 상단 글로벌 헤더 (380px ~ 1440px 반응형, 제목·제공자 표시 잘림 방지) */
+const DEMO_DESCRIPTION =
+  "mock 전용 데모입니다. 응답과 측정값은 브라우저 안에서 만든 가짜이며 외부로 나가는 요청이 없습니다.";
+
+/** 상단 글로벌 헤더 (380px ~ 1440px 반응형, 데모 표시 및 제공자 상태 표시) */
 export function ConsoleHeader({
   conversationCount,
   currentConvTelemetryCount,
   auditLogCount,
   selectedProvider,
   providersWithKey,
+  isDemo = false,
+  repositoryUrl = null,
   leftDrawerOpen,
   rightDrawerOpen,
   settingsOpen,
@@ -49,7 +57,6 @@ export function ConsoleHeader({
   const fullProviderLabel = isMockActive
     ? `${providerName} 시뮬레이션`
     : `${providerName} 연결`;
-  // 좁은 화면에서도 제공자 id가 아닌 getProviderInfo(id).name 기반 이름을 사용
   const compactProviderLabel = providerName.replace(/\s*\([^)]*\)$/, "");
 
   return (
@@ -77,11 +84,25 @@ export function ConsoleHeader({
             <span className="sm:hidden">채팅 콘솔</span>
             <span className="hidden sm:inline">다중 LLM 채팅 콘솔</span>
           </h1>
-          {/* 테두리 없는 제공자 상태 표시 (아이콘 + getProviderInfo 이름, 전체 이름 title 제공) */}
+
+          {isDemo ? (
+            <span
+              title={DEMO_DESCRIPTION}
+              aria-label={`데모 모드: ${DEMO_DESCRIPTION}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded bg-[var(--amber-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--amber-ink)]"
+            >
+              <IconSparkles className="h-3 w-3 shrink-0" />
+              <span>데모</span>
+            </span>
+          ) : null}
+
+          {/* 테두리 없는 제공자 상태 표시 (데모 380px에서는 데모 배지와 겹치지 않게 생략) */}
           <span
-            title={fullProviderLabel}
+            title={isDemo ? DEMO_DESCRIPTION : fullProviderLabel}
             aria-label={`현재 제공자: ${fullProviderLabel}`}
-            className="inline-flex min-w-0 items-center gap-1 text-[11px] font-medium text-[var(--fg-muted)]"
+            className={`${
+              isDemo ? "hidden sm:inline-flex" : "inline-flex"
+            } min-w-0 items-center gap-1 text-[11px] font-medium text-[var(--fg-muted)]`}
           >
             <span aria-hidden="true" className="shrink-0 text-[var(--border-card)]">
               ·
@@ -91,18 +112,50 @@ export function ConsoleHeader({
             ) : (
               <IconCheckCircle className="h-3 w-3 shrink-0 text-[var(--teal-ink)]" />
             )}
-            <span className="hidden sm:inline truncate">{fullProviderLabel}</span>
-            <span className="truncate sm:hidden">{compactProviderLabel}</span>
+            {isDemo ? (
+              <>
+                <span className="hidden lg:inline truncate">
+                  {DEMO_DESCRIPTION}
+                </span>
+                <span className="hidden sm:inline lg:hidden truncate">
+                  {fullProviderLabel}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="hidden sm:inline truncate">
+                  {fullProviderLabel}
+                </span>
+                <span className="truncate sm:hidden">
+                  {compactProviderLabel}
+                </span>
+              </>
+            )}
           </span>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        {isDemo && repositoryUrl ? (
+          <a
+            href={repositoryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden md:inline-flex h-8 items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2.5 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-card)]"
+          >
+            저장소 ↗
+          </a>
+        ) : null}
+
         <button
           type="button"
           onClick={onOpenSettings}
           aria-expanded={settingsOpen}
-          aria-label="제공자 API 키 설정 열기"
+          aria-label={
+            isDemo
+              ? "데모 안내 및 브라우저 저장 설정 열기"
+              : "제공자 API 키 설정 열기"
+          }
           className={`inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs font-semibold cursor-pointer ${
             keyCount > 0
               ? "border-[var(--border-emphasis)] bg-[var(--accent-soft)] text-[var(--fg-primary)]"

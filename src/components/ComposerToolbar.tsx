@@ -67,6 +67,7 @@ interface ComposerToolbarProps {
   selectedModelId: ModelId;
   isMockSelected: boolean;
   isGenerating: boolean;
+  isDemo?: boolean;
   canSubmit: boolean;
   simulationMode: SimulationMode;
   onModelChange: (next: ModelId) => void;
@@ -84,6 +85,7 @@ export function ComposerToolbar({
   selectedModelId,
   isMockSelected,
   isGenerating,
+  isDemo = false,
   canSubmit,
   simulationMode,
   onModelChange,
@@ -110,16 +112,19 @@ export function ComposerToolbar({
             {groups.map((group) => {
               const groupLabel = group.hasKey
                 ? `${group.title} — 활성`
-                : `${group.title} — 비활성 (API 키 미입력)`;
+                : isDemo
+                  ? `${group.title} — 내려받아 로컬에서 실행하면 쓸 수 있음`
+                  : `${group.title} — 비활성 (API 키 미입력)`;
               return (
                 <optgroup key={group.provider} label={groupLabel}>
                   {group.models.map((m) => {
                     const enabled = availableIds.has(m.id);
+                    const disabledReason = isDemo
+                      ? "내려받아 로컬에서 실행하면 쓸 수 있다"
+                      : "키 미입력으로 비활성";
                     return (
                       <option key={m.id} value={m.id} disabled={!enabled}>
-                        {enabled
-                          ? m.name
-                          : `${m.name} — 키 미입력으로 비활성`}
+                        {enabled ? m.name : `${m.name} — ${disabledReason}`}
                       </option>
                     );
                   })}
