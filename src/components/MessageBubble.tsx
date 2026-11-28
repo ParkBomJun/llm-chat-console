@@ -2,30 +2,45 @@
 
 import { getModelById } from "@/core";
 import type { ChatMessage, ModelId } from "@/types/console";
+import { ConsoleNoticeCard } from "./ConsoleNoticeCard";
 import { ErrorNoticeCard } from "./ErrorNoticeCard";
 import {
-  IconAlertTriangle,
   IconBot,
   IconCheckCircle,
   IconLoader,
+  IconRotateCcw,
   IconUser,
   IconXOctagon,
   IconZap,
 } from "./Icons";
 import { MessageContent } from "./MessageContent";
-import { ToolApprovalCard, type ToolSkipReason } from "./ToolApprovalCard";
+import { ToolApprovalCard } from "./ToolApprovalCard";
 
 interface MessageBubbleProps {
   msg: ChatMessage;
   selectedModelId: ModelId;
   isGenerating: boolean;
-  skipReason?: ToolSkipReason;
+  approvalBlockedProviders?: readonly string[];
+  onOpenSettings?: () => void;
   onToolDecision: (
     messageId: string,
     decision: "approved" | "rejected",
     callId?: string
   ) => void;
   onRetry: (messageId: string, retryPrompt: string) => void;
+}
+
+const RELOAD_TAIL_SUFFIX = "\n\n*(새로 고침으로 스트리밍이 중단되었습니다.)*";
+const RELOAD_EMPTY_NOTICE =
+  "*(첫 글자 수신 전 새로 고침으로 요청이 중단되었습니다.)*";
+
+function stripReloadSuffix(content: string, isReloadInterrupted: boolean): string {
+  if (!isReloadInterrupted) return content;
+  if (content === RELOAD_EMPTY_NOTICE) return "";
+  if (content.endsWith(RELOAD_TAIL_SUFFIX)) {
+    return content.slice(0, -RELOAD_TAIL_SUFFIX.length);
+  }
+  return content;
 }
 
 /**
@@ -36,7 +51,8 @@ export function MessageBubble({
   msg,
   selectedModelId,
   isGenerating,
-  skipReason = "limit",
+  approvalBlockedProviders,
+  onOpenSettings,
   onToolDecision,
   onRetry,
 }: MessageBubbleProps) {
@@ -112,42 +128,19 @@ export function MessageBubble({
     );
   }
 
-  if (msg.loopStop) {
-    return (
-      <section
-        role="status"
-        aria-label="도구 반복 한도 안내 카드"
-        className="rounded-md border border-[var(--amber-ink)] bg-[var(--amber-soft)] p-3 text-xs"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-2 font-bold text-[var(--amber-ink)]">
-            <IconAlertTriangle className="h-4 w-4 shrink-0" />
-            <span>
-              도구 반복 한도 도달 (
-              <span className="font-tabular">{msg.loopStop.requestCount}</span> /
-              최대 <span className="font-tabular">{msg.loopStop.maxRequests}</span>
-              회)
-            </span>
-          </span>
-          <span className="text-[11px] font-medium text-[var(--amber-ink)]">
-            콘솔 한도 안내
-          </span>
-        </div>
-        <p className="mt-2 leading-relaxed text-[var(--fg-primary)]">
-          메시지 하나당 허용된 최대 도구 루프 횟수(
-          <span className="font-tabular">{msg.loopStop.maxRequests}</span>회)에
-          도달해 자동 반복을 멈췄습니다. 마지막 응답에서 요청된 도구는{" "}
-          <strong>실행 안 함(한도)</strong>으로 처리되었으며, 계속 진행하려면 새
-          메시지를 보내 주세요.
-        </p>
-      </section>
-    );
+  if (msg.loopStop || msg.keyRequired) {
+    return <ConsoleNoticeCard msg={msg} onOpenSettings={onOpenSettings} />;
   }
 
   const effectiveModelId = msg.modelId ?? selectedModelId;
   const modelInfo = getModelById(effectiveModelId);
   const isMockModel = modelInfo.provider === "mock";
   const toolCalls = msg.toolCalls ?? [];
+  const isReloadInterrupted = msg.interruptedBy === "reload";
+  const cleanedContent = stripReloadSuffix(msg.content, isReloadInterrupted);
+  const blockedProviderId = approvalBlockedProviders?.includes(modelInfo.provider)
+    ? modelInfo.provider
+    : undefined;
 
   /* 모델 응답: 테두리·배경 없이 본문처럼 표시하고 모델명·시각은 작은 글씨 한 줄로 표시 */
   return (
@@ -171,6 +164,12 @@ export function MessageBubble({
         {msg.isStreaming ? (
           <span className="inline-flex items-center gap-1 font-medium text-[var(--teal-ink)]">
             스트리밍 출력 중
+          </span>
+        ) : null}
+        {isReloadInterrupted ? (
+          <span className="inline-flex items-center gap-1 font-semibold text-[var(--amber-ink)]">
+            <IconRotateCcw className="h-3 w-3 shrink-0" />
+            새로 고침으로 중단됨
           </span>
         ) : null}
       </header>
@@ -200,11 +199,26 @@ export function MessageBubble({
         </div>
       ) : null}
 
-      {msg.content ? (
+      {cleanedContent ? (
         <MessageContent
-          content={msg.content}
+          content={cleanedContent}
           isStreaming={msg.isStreaming}
         />
+      ) : null}
+
+      {isReloadInterrupted ? (
+        <div
+          role="note"
+          aria-label="새로 고침 중단 안내"
+          className="mt-2 flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg-secondary)]"
+        >
+          <IconRotateCcw className="h-3.5 w-3.5 shrink-0 text-[var(--amber-ink)]" />
+          <span>
+            {cleanedContent
+              ? "새로 고침으로 스트리밍이 중단되어 받은 구간까지만 복원되었습니다."
+              : "첫 글자 수신 전 새로 고침으로 요청이 중단되었습니다."}
+          </span>
+        </div>
       ) : null}
 
       {toolCalls.length > 0
@@ -213,7 +227,8 @@ export function MessageBubble({
               key={call.callId}
               call={call}
               disabled={isGenerating}
-              skipReason={skipReason}
+              blockedProviderId={blockedProviderId}
+              onOpenSettings={onOpenSettings}
               onDecide={(decision, callId) =>
                 onToolDecision(msg.id, decision, callId)
               }
@@ -223,7 +238,8 @@ export function MessageBubble({
             <ToolApprovalCard
               data={msg.toolApproval}
               disabled={isGenerating}
-              skipReason={skipReason}
+              blockedProviderId={blockedProviderId}
+              onOpenSettings={onOpenSettings}
               onDecide={(decision, callId) =>
                 onToolDecision(msg.id, decision, callId)
               }

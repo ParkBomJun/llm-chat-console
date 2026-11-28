@@ -1,22 +1,30 @@
-import type { ModelPricing } from "@/core";
+import { getModelById, type ModelPricing } from "@/core";
+import {
+  summarizeTelemetry,
+  type CurrencyTotal,
+  type TelemetryTotals,
+} from "@/hooks/telemetrySummary";
 import type { TelemetryEntry } from "@/types/console";
 
-/** 무료 등급이 제공되어 측정 비용이 유료 표준 단가 기준임을 안내해야 하는 모델 */
-const FREE_TIER_MODEL_IDS: ReadonlySet<string> = new Set([
-  "gemini-4-hydrogen",
-  "gemini-3.5-flash-lite",
-]);
-
+/** 모델 정의의 hasFreeTier를 읽어 무료 등급 모델 여부를 돌려준다 */
 export function hasFreeTierPricing(modelId: string): boolean {
-  return FREE_TIER_MODEL_IDS.has(modelId);
+  return getModelById(modelId).hasFreeTier;
 }
 
-/** 모델 선택 목록에 표시할 100만 토큰당(MTok) 단가 문자열 (통화 단위 포함) */
+/** 모델 목록이나 상세에 표시할 100만 토큰당(MTok) 단가 문자열 */
 export function formatModelRateLabel(pricing: ModelPricing): string {
   if (pricing.currency === "USD") {
     return `$${pricing.inputPerMTok}/$${pricing.outputPerMTok} USD/MTok`;
   }
   return `${pricing.inputPerMTok}/${pricing.outputPerMTok} ${pricing.currency}/MTok`;
+}
+
+/** 선택된 모델 옆·아래에 표시할 짧은 단가 문자열 (입력 / 출력 · MTok) */
+export function formatCompactModelRate(pricing: ModelPricing): string {
+  if (pricing.currency === "USD") {
+    return `$${pricing.inputPerMTok} / $${pricing.outputPerMTok} USD · MTok`;
+  }
+  return `${pricing.inputPerMTok} / ${pricing.outputPerMTok} ${pricing.currency} · MTok`;
 }
 
 /** 캐시 읽기·쓰기를 제외한 순수 신규 입력 토큰 수 */
@@ -46,35 +54,58 @@ export function formatTelemetryCost(amount: number, currency: string): string {
   return `${trimmed} ${currency}`;
 }
 
-export interface CurrencyTotalItem {
-  currency: string;
-  count: number;
-  total: number;
+/** CSV 내보내기 파일 이름 (telemetry-YYYYMMDD-HHMM.csv) */
+export function formatCsvExportFilename(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const y = now.getFullYear();
+  const m = pad(now.getMonth() + 1);
+  const d = pad(now.getDate());
+  const hh = pad(now.getHours());
+  const mm = pad(now.getMinutes());
+  return `telemetry-${y}${m}${d}-${hh}${mm}.csv`;
+}
+
+export interface PanelTelemetrySummary {
+  totals: TelemetryTotals;
+  currencies: CurrencyTotal[];
+  avgTtftMs: number | null;
 }
 
 /**
- * 통화(CU, USD 등)별로 요청 건수와 비용 합계를 따로 집계한다.
- * 행이 없더라도 기본 통화(CU, USD)가 분리되어 보이도록 항상 함께 반환한다.
+ * 측정 패널 푸터용 집계.
+ * summarizeTelemetry로 알 수 없는 행을 합계에서 빼고, 빈 기본 통화(CU, USD)도 함께 채우며,
+ * 첫 글자 수신 전 중단된 행(aborted && ttftMs === 0)은 평균 TTFT에서 제외한다.
  */
-export function summarizeTotalsByCurrency(
+export function summarizePanelTelemetry(
   entries: readonly TelemetryEntry[]
-): CurrencyTotalItem[] {
-  const map = new Map<string, { count: number; total: number }>();
-  map.set("CU", { count: 0, total: 0 });
-  map.set("USD", { count: 0, total: 0 });
-
-  for (const row of entries) {
-    const prev = map.get(row.currency) ?? { count: 0, total: 0 };
-    const scale = row.currency === "CU" ? 100 : 1_000_000;
-    map.set(row.currency, {
-      count: prev.count + 1,
-      total: Math.round((prev.total + row.costCu) * scale) / scale,
+): PanelTelemetrySummary {
+  const totals = summarizeTelemetry(entries);
+  const byCode = new Map<string, CurrencyTotal>();
+  for (const base of ["CU", "USD"]) {
+    byCode.set(base, {
+      currency: base,
+      requestCount: 0,
+      cost: 0,
+      unknownUsageCount: 0,
     });
   }
+  for (const item of totals.byCurrency) {
+    byCode.set(item.currency, item);
+  }
 
-  return Array.from(map.entries()).map(([currency, stats]) => ({
-    currency,
-    count: stats.count,
-    total: stats.total,
-  }));
+  const ttftRows = entries.filter(
+    (e) => !(e.outcome === "aborted" && e.ttftMs === 0)
+  );
+  const avgTtftMs =
+    ttftRows.length > 0
+      ? Math.round(
+          ttftRows.reduce((sum, item) => sum + item.ttftMs, 0) / ttftRows.length
+        )
+      : null;
+
+  return {
+    totals,
+    currencies: Array.from(byCode.values()),
+    avgTtftMs,
+  };
 }

@@ -4,11 +4,8 @@ import { useState } from "react";
 import type { AuditLogEntry, TelemetryEntry } from "@/types/console";
 import { AuditLogList } from "./AuditLogList";
 import { IconActivity, IconX } from "./Icons";
-import {
-  formatTelemetryCost,
-  getUncachedInputTokens,
-  summarizeTotalsByCurrency,
-} from "./telemetryFormat";
+import { formatCsvExportFilename } from "./telemetryFormat";
+import { TelemetrySummaryFooter } from "./TelemetrySummaryFooter";
 import { TelemetryTable } from "./TelemetryTable";
 
 interface TelemetryPanelProps {
@@ -17,6 +14,19 @@ interface TelemetryPanelProps {
   auditLogs: AuditLogEntry[];
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onExportCsv?: (scope: "conversation" | "all") => string;
+}
+
+function triggerCsvDownload(csv: string, filename: string) {
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 export function TelemetryPanel({
@@ -25,45 +35,23 @@ export function TelemetryPanel({
   auditLogs,
   mobileOpen,
   onCloseMobile,
+  onExportCsv,
 }: TelemetryPanelProps) {
   const [scope, setScope] = useState<"current" | "all">("current");
 
-  const visibleEntries =
-    scope === "all"
-      ? entries
-      : activeConversationId
-        ? entries.filter((e) => e.conversationId === activeConversationId)
-        : [];
+  const currentConvEntries = activeConversationId
+    ? entries.filter((e) => e.conversationId === activeConversationId)
+    : [];
+  const visibleEntries = scope === "all" ? entries : currentConvEntries;
 
-  const totalRequests = visibleEntries.length;
-  const totalNewInputTokens = visibleEntries.reduce(
-    (sum, item) => sum + getUncachedInputTokens(item),
-    0
-  );
-  const totalOutputTokens = visibleEntries.reduce(
-    (sum, item) => sum + item.outputTokens,
-    0
-  );
-  const totalCacheReadTokens = visibleEntries.reduce(
-    (sum, item) => sum + item.cacheReadTokens,
-    0
-  );
-  const totalCacheWriteTokens = visibleEntries.reduce(
-    (sum, item) => sum + item.cacheWriteTokens,
-    0
-  );
-  const avgTtftMs =
-    totalRequests > 0
-      ? Math.round(
-          visibleEntries.reduce((sum, item) => sum + item.ttftMs, 0) /
-            totalRequests
-        )
-      : 0;
-  const currencyTotals = summarizeTotalsByCurrency(visibleEntries);
+  const handleExport = (exportScope: "conversation" | "all") => {
+    if (!onExportCsv) return;
+    const csv = onExportCsv(exportScope);
+    triggerCsvDownload(csv, formatCsvExportFilename());
+  };
 
   const panelBody = (
     <div className="flex h-full flex-col bg-[var(--bg-panel)] text-[var(--fg-primary)]">
-      {/* 상단 헤더 */}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-xs font-bold text-[var(--fg-secondary)]">
@@ -118,16 +106,40 @@ export function TelemetryPanel({
         </div>
       </div>
 
-      {/* 중앙 스크롤 영역 (구획 간격 space-y-4 = 16px 통일) */}
       <div className="flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
         <section aria-label="요청별 측정 기록">
-          <div className="mb-2 flex items-center justify-between text-xs text-[var(--fg-muted)]">
-            <span className="font-semibold text-[var(--fg-secondary)]">
-              요청별 상세 (겹치지 않는 4종 토큰)
-            </span>
-            <span>
-              <span className="font-tabular">{totalRequests}</span>건 표시 중
-            </span>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--fg-muted)]">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[var(--fg-secondary)]">
+                요청별 상세
+              </span>
+              <span>
+                (<span className="font-tabular">{visibleEntries.length}</span>건)
+              </span>
+            </div>
+
+            <div
+              role="group"
+              aria-label="측정 CSV 내보내기"
+              className="flex flex-wrap items-center gap-1"
+            >
+              <button
+                type="button"
+                disabled={!onExportCsv || currentConvEntries.length === 0}
+                onClick={() => handleExport("conversation")}
+                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--fg-primary)] hover:border-[var(--border-card)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                현재 대화 CSV
+              </button>
+              <button
+                type="button"
+                disabled={!onExportCsv || entries.length === 0}
+                onClick={() => handleExport("all")}
+                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--fg-primary)] hover:border-[var(--border-card)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                전체 CSV
+              </button>
+            </div>
           </div>
           <TelemetryTable entries={visibleEntries} />
         </section>
@@ -135,68 +147,7 @@ export function TelemetryPanel({
         <AuditLogList auditLogs={auditLogs} />
       </div>
 
-      {/* 맨 아래 고정 합계 푸터: 작은 카드 6개 대신 통화별 합계 + 토큰 요약 한 줄 */}
-      <footer
-        aria-label="측정 합계 요약"
-        className="mt-auto border-t border-[var(--border-card)] bg-[var(--bg-elevated)] px-4 py-3 text-xs"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-bold text-[var(--fg-primary)]">
-            측정 합계 (<span className="font-tabular">{totalRequests}</span>건)
-          </span>
-          <span className="text-[11px] text-[var(--fg-muted)]">
-            평균 첫 글자{" "}
-            <strong className="font-tabular font-semibold text-[var(--fg-secondary)]">
-              {avgTtftMs.toLocaleString()}ms
-            </strong>
-          </span>
-        </div>
-
-        {/* 통화별 합계 한 줄 */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--border-hairline)] pt-2">
-          {currencyTotals.map((c) => (
-            <div
-              key={c.currency}
-              className="inline-flex items-baseline gap-2 text-xs"
-            >
-              <span className="text-[var(--fg-secondary)]">
-                {c.currency} (<span className="font-tabular">{c.count}</span>건)
-              </span>
-              <strong className="font-tabular font-bold text-[var(--accent-primary)]">
-                {formatTelemetryCost(c.total, c.currency)}
-              </strong>
-            </div>
-          ))}
-        </div>
-
-        {/* 토큰 요약 한 줄 */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--border-hairline)] pt-2 text-[11px] text-[var(--fg-muted)]">
-          <span>
-            새 입력{" "}
-            <strong className="font-tabular font-semibold text-[var(--fg-primary)]">
-              {totalNewInputTokens.toLocaleString()}
-            </strong>
-          </span>
-          <span>
-            출력{" "}
-            <strong className="font-tabular font-semibold text-[var(--fg-primary)]">
-              {totalOutputTokens.toLocaleString()}
-            </strong>
-          </span>
-          <span>
-            캐시 읽기{" "}
-            <strong className="font-tabular font-semibold text-[var(--teal-ink)]">
-              {totalCacheReadTokens.toLocaleString()}
-            </strong>
-          </span>
-          <span>
-            캐시 쓰기{" "}
-            <strong className="font-tabular font-semibold text-[var(--amber-ink)]">
-              {totalCacheWriteTokens.toLocaleString()}
-            </strong>
-          </span>
-        </div>
-      </footer>
+      <TelemetrySummaryFooter visibleEntries={visibleEntries} />
     </div>
   );
 

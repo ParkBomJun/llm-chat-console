@@ -1,10 +1,17 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
+import type { RestoreOutcome } from "@/hooks/useSessionPersistence";
 import type { Conversation, ModelId, SimulationMode } from "@/types/console";
-import { IconMessage, IconPlus, IconRotateCcw, IconSparkles } from "./Icons";
+import {
+  IconAlertTriangle,
+  IconMessage,
+  IconPlus,
+  IconRotateCcw,
+  IconSparkles,
+  IconX,
+} from "./Icons";
 import { MessageBubble } from "./MessageBubble";
-import type { ToolSkipReason } from "./ToolApprovalCard";
 
 const STARTER_PROMPTS: ReadonlyArray<{
   label: string;
@@ -39,7 +46,10 @@ interface MessageFeedProps {
   activeConversation: Conversation | null;
   selectedModelId: ModelId;
   isGenerating: boolean;
+  approvalBlockedProviders?: readonly string[];
+  restoreOutcome?: RestoreOutcome;
   feedEndRef: RefObject<HTMLDivElement | null>;
+  onOpenSettings?: () => void;
   onCreateConversation: () => void;
   onRestoreDefaults: () => void;
   onSendPrompt: (prompt: string, mode: SimulationMode) => void;
@@ -57,14 +67,22 @@ export function MessageFeed({
   activeConversation,
   selectedModelId,
   isGenerating,
+  approvalBlockedProviders,
+  restoreOutcome = "none",
   feedEndRef,
+  onOpenSettings,
   onCreateConversation,
   onRestoreDefaults,
   onSendPrompt,
   onToolDecision,
   onRetry,
 }: MessageFeedProps) {
+  const [dismissedRestoreBanner, setDismissedRestoreBanner] = useState(false);
   const messages = activeConversation?.messages ?? [];
+
+  const showUnreadableStorageBanner =
+    !dismissedRestoreBanner &&
+    (restoreOutcome === "version_mismatch" || restoreOutcome === "corrupt");
 
   return (
     <div
@@ -74,6 +92,32 @@ export function MessageFeed({
       className="min-h-0 flex-1 overflow-y-auto p-4 sm:px-6"
     >
       <div className="mx-auto flex w-full max-w-[68ch] flex-col gap-4">
+        {showUnreadableStorageBanner ? (
+          <div
+            role="status"
+            aria-label="저장된 내용 초기화 안내"
+            className="flex items-start justify-between gap-3 rounded-md border border-[var(--amber-ink)] bg-[var(--amber-soft)] p-3 text-xs text-[var(--fg-primary)]"
+          >
+            <div className="flex items-start gap-2">
+              <IconAlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--amber-ink)]" />
+              <p className="leading-relaxed">
+                <strong>저장된 내용을 읽을 수 없어 빈 상태로 시작했습니다.</strong>{" "}
+                {restoreOutcome === "version_mismatch"
+                  ? "저장 형식 버전이 현재 앱과 달라 이전 데이터를 불러오지 않았습니다."
+                  : "저장된 데이터가 손상되어 불러오지 않았습니다."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDismissedRestoreBanner(true)}
+              aria-label="복원 안내 닫기"
+              className="inline-flex shrink-0 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-1 text-[var(--fg-secondary)] hover:text-[var(--fg-primary)] cursor-pointer"
+            >
+              <IconX className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+
         {!activeConversation ? (
           <section
             aria-label="빈 대화 상태"
@@ -141,35 +185,25 @@ export function MessageFeed({
             </div>
           </section>
         ) : (
-          messages.map((msg, index) => {
-            const hasLimitAfter = messages
-              .slice(index + 1)
-              .some((later) => later.loopStop?.reason === "limit");
-            const wasInterrupted =
-              msg.content.includes("스트리밍이 중단되었습니다") ||
-              msg.content.includes("요청이 취소되었습니다");
-            const skipReason: ToolSkipReason =
-              hasLimitAfter || !wasInterrupted ? "limit" : "interrupted";
-
-            return (
-              <MessageBubble
-                key={msg.id}
-                msg={msg}
-                selectedModelId={selectedModelId}
-                isGenerating={isGenerating}
-                skipReason={skipReason}
-                onToolDecision={(messageId, decision, callId) =>
-                  onToolDecision(
-                    activeConversation.id,
-                    messageId,
-                    decision,
-                    callId
-                  )
-                }
-                onRetry={onRetry}
-              />
-            );
-          })
+          messages.map((msg) => (
+            <MessageBubble
+              key={msg.id}
+              msg={msg}
+              selectedModelId={selectedModelId}
+              isGenerating={isGenerating}
+              approvalBlockedProviders={approvalBlockedProviders}
+              onOpenSettings={onOpenSettings}
+              onToolDecision={(messageId, decision, callId) =>
+                onToolDecision(
+                  activeConversation.id,
+                  messageId,
+                  decision,
+                  callId
+                )
+              }
+              onRetry={onRetry}
+            />
+          ))
         )}
         <div ref={feedEndRef} />
       </div>

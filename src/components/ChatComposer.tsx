@@ -1,11 +1,15 @@
 "use client";
 
 import { useMemo, type RefObject } from "react";
-import { getModelById, getProviderInfo, type ModelInfo } from "@/core";
-import type { ModelId, SimulationMode } from "@/types/console";
+import {
+  getModelById,
+  getProviderInfo,
+  providerNeedsKey,
+  type ModelInfo,
+} from "@/core";
+import type { ChatMessage, ModelId, SimulationMode } from "@/types/console";
 import { buildProviderGroups, ComposerToolbar } from "./ComposerToolbar";
 import { IconAlertTriangle, IconKey, IconPlus } from "./Icons";
-import { hasFreeTierPricing } from "./telemetryFormat";
 
 interface ChatComposerProps {
   draft: string;
@@ -15,6 +19,7 @@ interface ChatComposerProps {
   isGenerating: boolean;
   selectedModelId: ModelId;
   sendsFakeHistory?: boolean;
+  messages?: readonly ChatMessage[];
   availableModels: readonly ModelInfo[];
   providersWithKey: readonly string[];
   onModelChange: (next: ModelId) => void;
@@ -28,7 +33,7 @@ interface ChatComposerProps {
 /**
  * 하단 통합 입력 영역.
  * 입력칸과 모델·응답 유형 도구줄을 하나의 1px 카드로 묶고,
- * 하단 안내와 키 미설정 사유를 한 줄로 합쳐 380px에서도 화면 1/3 이하 높이를 유지한다.
+ * 380px에서도 화면 높이의 1/3 이하를 유지한다.
  */
 export function ChatComposer({
   draft,
@@ -38,6 +43,7 @@ export function ChatComposer({
   isGenerating,
   selectedModelId,
   sendsFakeHistory = false,
+  messages,
   availableModels,
   providersWithKey,
   onModelChange,
@@ -59,13 +65,32 @@ export function ChatComposer({
   const selectedModel = getModelById(selectedModelId);
   const selectedProviderName = getProviderInfo(selectedModel.provider).name;
   const isMockSelected = selectedModel.provider === "mock";
-  const selectedHasFreeTier = hasFreeTierPricing(selectedModel.id);
+
+  // 마지막 실제 응답이 키가 필요한 제공자인데 현재 그 키가 없는 경우 안내
+  const missingKeyProviderForResume = useMemo(() => {
+    if (!messages || messages.length === 0) return null;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i];
+      if (m.role === "assistant" && !m.localOnly && m.modelId) {
+        const provider = getModelById(m.modelId).provider;
+        if (
+          provider !== "mock" &&
+          providerNeedsKey(provider) &&
+          !providersWithKey.includes(provider)
+        ) {
+          return getProviderInfo(provider).name;
+        }
+        return null;
+      }
+    }
+    return null;
+  }, [messages, providersWithKey]);
 
   const disabledNames = disabledGroups.map((g) => g.title).join(", ");
   const helperSummary = isMockSelected
     ? "Enter 전송 · 가상(mock) 모드"
     : `Enter 전송 · ${selectedProviderName} 직접 호출${
-        selectedHasFreeTier ? " (유료 요금 기준)" : ""
+        selectedModel.hasFreeTier ? " (유료 요금 기준)" : ""
       }`;
 
   return (
@@ -81,7 +106,7 @@ export function ChatComposer({
           <div
             role="status"
             aria-label="가짜 기록 포함 안내"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--amber-ink)] bg-[var(--amber-soft)] px-3 py-2 text-xs text-[var(--fg-primary)]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--amber-ink)] bg-[var(--amber-soft)] px-3 py-1.5 text-xs text-[var(--fg-primary)]"
           >
             <span className="inline-flex items-center gap-2 font-medium">
               <IconAlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--amber-ink)]" />
@@ -101,9 +126,31 @@ export function ChatComposer({
               </button>
             ) : null}
           </div>
+        ) : missingKeyProviderForResume ? (
+          <div
+            role="status"
+            aria-label="이전 제공자 키 재입력 안내"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--amber-ink)] bg-[var(--amber-soft)] px-3 py-1.5 text-xs text-[var(--fg-primary)]"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <IconKey className="h-3.5 w-3.5 shrink-0 text-[var(--amber-ink)]" />
+              <span>
+                이 대화는 <strong>{missingKeyProviderForResume}</strong> 모델로
+                진행했습니다. 키를 다시 넣으면 이어 갈 수 있습니다.
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1 rounded border border-[var(--border-card)] bg-[var(--bg-elevated)] px-2 py-1 text-xs font-semibold text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            >
+              <IconKey className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+              <span>키 입력</span>
+            </button>
+          </div>
         ) : null}
 
-        {/* 입력칸 + 한 줄 도구줄 통합 박스 */}
+        {/* 입력칸 + 도구줄 통합 박스 */}
         <div className="overflow-hidden rounded-md border border-[var(--border-card)] bg-[var(--bg-canvas)]">
           <label htmlFor="chat-composer-input" className="sr-only">
             메시지 입력

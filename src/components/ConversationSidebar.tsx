@@ -190,19 +190,21 @@ export function ConversationSidebar({
           <button
             type="button"
             onClick={onClearAllConversations}
+            title="대화·측정·감사 기록을 비우고, 그 빈 상태를 브라우저에 저장합니다 (새로 고쳐도 비어 있음)"
             className="flex w-full items-center justify-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--fg-secondary)] hover:border-[var(--border-card)] hover:text-[var(--fg-primary)] cursor-pointer"
           >
             <IconTrash className="h-3.5 w-3.5 shrink-0" />
-            <span>빈 상태 확인 (대화 모두 비우기)</span>
+            <span>모두 비우기 (빈 상태 저장)</span>
           </button>
         ) : null}
         <button
           type="button"
           onClick={onRestoreDefaults}
+          title="초기 예시 대화로 되돌리고, 그 상태를 브라우저에 저장합니다"
           className="flex w-full items-center justify-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--fg-secondary)] hover:border-[var(--border-card)] hover:text-[var(--fg-primary)] cursor-pointer"
         >
           <IconRotateCcw className="h-3.5 w-3.5 shrink-0" />
-          <span>기본 가짜 데이터 초기화</span>
+          <span>기본 가짜 데이터 초기화 (예시 저장)</span>
         </button>
       </div>
     </div>

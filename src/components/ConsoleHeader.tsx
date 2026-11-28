@@ -27,7 +27,7 @@ interface ConsoleHeaderProps {
   onThemeChange: (next: ThemePreference) => void;
 }
 
-/** 상단 글로벌 헤더 (380px ~ 1440px 반응형, 4px 배수 여백) */
+/** 상단 글로벌 헤더 (380px ~ 1440px 반응형, 제목·제공자 표시 잘림 방지) */
 export function ConsoleHeader({
   conversationCount,
   currentConvTelemetryCount,
@@ -45,12 +45,15 @@ export function ConsoleHeader({
 }: ConsoleHeaderProps) {
   const keyCount = providersWithKey.length;
   const isMockActive = selectedProvider === "mock";
-  const providerLabel = isMockActive
-    ? "가상 제공자 시뮬레이션"
-    : `${getProviderInfo(selectedProvider).name} 연결`;
+  const providerName = getProviderInfo(selectedProvider).name;
+  const fullProviderLabel = isMockActive
+    ? `${providerName} 시뮬레이션`
+    : `${providerName} 연결`;
+  // 좁은 화면에서도 제공자 id가 아닌 getProviderInfo(id).name 기반 이름을 사용
+  const compactProviderLabel = providerName.replace(/\s*\([^)]*\)$/, "");
 
   return (
-    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 sm:px-4">
+    <header className="flex shrink-0 items-center justify-between gap-1 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 sm:gap-2 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
@@ -66,13 +69,21 @@ export function ConsoleHeader({
           </span>
         </button>
 
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-xs font-bold tracking-tight text-[var(--fg-primary)] sm:text-sm">
-            다중 LLM 채팅 콘솔
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+          <h1
+            title="다중 LLM 채팅 콘솔"
+            className="shrink-0 text-xs font-bold tracking-tight text-[var(--fg-primary)] sm:text-sm"
+          >
+            <span className="sm:hidden">채팅 콘솔</span>
+            <span className="hidden sm:inline">다중 LLM 채팅 콘솔</span>
           </h1>
-          {/* 테두리 없는 제공자 상태 표시 (아이콘 + 글자) */}
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--fg-muted)]">
-            <span aria-hidden="true" className="text-[var(--border-card)]">
+          {/* 테두리 없는 제공자 상태 표시 (아이콘 + getProviderInfo 이름, 전체 이름 title 제공) */}
+          <span
+            title={fullProviderLabel}
+            aria-label={`현재 제공자: ${fullProviderLabel}`}
+            className="inline-flex min-w-0 items-center gap-1 text-[11px] font-medium text-[var(--fg-muted)]"
+          >
+            <span aria-hidden="true" className="shrink-0 text-[var(--border-card)]">
               ·
             </span>
             {isMockActive ? (
@@ -80,15 +91,13 @@ export function ConsoleHeader({
             ) : (
               <IconCheckCircle className="h-3 w-3 shrink-0 text-[var(--teal-ink)]" />
             )}
-            <span className="hidden sm:inline">{providerLabel}</span>
-            <span className="sm:hidden">
-              {isMockActive ? "가상" : selectedProvider}
-            </span>
+            <span className="hidden sm:inline truncate">{fullProviderLabel}</span>
+            <span className="truncate sm:hidden">{compactProviderLabel}</span>
           </span>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <button
           type="button"
           onClick={onOpenSettings}

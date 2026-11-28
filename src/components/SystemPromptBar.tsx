@@ -30,7 +30,9 @@ export function SystemPromptBar({
   return (
     <section
       aria-label="시스템 프롬프트 설정"
-      className="shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2"
+      className={`shrink-0 border-b bg-[var(--bg-elevated)] px-4 py-2 ${
+        expanded ? "border-[var(--border-card)]" : "border-[var(--border-hairline)]"
+      }`}
     >
       <div className="mx-auto flex w-full max-w-[68ch] flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -109,11 +111,11 @@ export function SystemPromptBar({
 
             <textarea
               id="system-prompt-input"
-              rows={3}
+              rows={2}
               value={system}
               onChange={(e) => onSystemChange(e.target.value)}
               placeholder="모델에 공통으로 전달할 시스템 지침 입력 (선택)"
-              className="max-h-32 w-full resize-y rounded-md border border-[var(--border-card)] bg-[var(--bg-canvas)] px-3 py-2 text-xs leading-relaxed text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)]"
+              className="max-h-24 w-full resize-y rounded-md border border-[var(--border-card)] bg-[var(--bg-canvas)] px-3 py-2 text-xs leading-relaxed text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)]"
             />
 
             <p className="text-xs leading-snug text-[var(--fg-muted)]">

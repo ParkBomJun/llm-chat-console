@@ -108,20 +108,24 @@ describe("제공자별 모델 선택·단일 아이콘 테마 버튼·가짜 기
     const select = screen.getByLabelText("모델 선택");
     expect(select.querySelectorAll("optgroup").length).toBe(3);
 
-    const mockOpt = within(select).getByRole("option", { name: /model-a/ });
-    expect(mockOpt.textContent).toContain("1200/3600 CU/MTok");
+    const mockOpt = within(select).getByRole("option", { name: "model-a" });
+    expect(mockOpt.textContent).toBe("model-a");
 
     const hydrogenOpt = within(select).getByRole("option", {
-      name: /Gemini 4 Hydrogen/,
+      name: "Gemini 4 Hydrogen",
     }) as HTMLOptionElement;
     expect(hydrogenOpt.disabled).toBe(false);
-    expect(hydrogenOpt.textContent).toContain("$1.5/$7.5 USD/MTok");
-    expect(hydrogenOpt.textContent).toContain("유료 요금 기준");
+    expect(hydrogenOpt.textContent).toBe("Gemini 4 Hydrogen");
+
+    const rateLabel = screen.getByLabelText("선택된 모델 단가");
+    expect(rateLabel.textContent).toContain("$1.5 / $7.5 USD · MTok");
+    expect(rateLabel.textContent).toContain("유료 요금 기준");
 
     const claudeOpt = within(select).getByRole("option", {
       name: /Claude Opus 5\.5/,
     }) as HTMLOptionElement;
     expect(claudeOpt.disabled).toBe(true);
+    expect(claudeOpt.textContent).toContain("키 미입력으로 비활성");
 
     expect(
       screen.getByText(/이 대화에는 가짜 기록이 들어 있습니다/)

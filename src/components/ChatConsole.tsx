@@ -54,6 +54,7 @@ export function ChatConsole() {
     activeConversationId,
     selectedModelId,
     sendsFakeHistory,
+    approvalBlockedProviders,
     availableModels,
     providersWithKey,
     setProviderKey,
@@ -62,6 +63,8 @@ export function ChatConsole() {
     telemetry,
     auditLogs,
     isGenerating,
+    exportTelemetryCsv,
+    storage,
   } = session;
 
   // Escape 키로 모바일·태블릿 좌우 서랍 닫기
@@ -153,6 +156,8 @@ export function ChatConsole() {
         onClose={() => setSettingsOpen(false)}
         providersWithKey={providersWithKey}
         onSetProviderKey={setProviderKey}
+        storage={storage}
+        isGenerating={isGenerating}
       />
 
       {/* 본문 3단 레이아웃 */}
@@ -176,7 +181,7 @@ export function ChatConsole() {
         <main
           id="chat-main"
           aria-label="채팅 영역"
-          className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]"
         >
           <SessionSubheader
             conversationTitle={activeConversation?.title ?? null}
@@ -189,7 +194,10 @@ export function ChatConsole() {
             activeConversation={activeConversation}
             selectedModelId={selectedModelId}
             isGenerating={isGenerating}
+            approvalBlockedProviders={approvalBlockedProviders}
+            restoreOutcome={storage.restoreOutcome}
             feedEndRef={feedEndRef}
+            onOpenSettings={() => setSettingsOpen(true)}
             onCreateConversation={handleCreateConversation}
             onRestoreDefaults={session.restoreDefaults}
             onSendPrompt={handleSend}
@@ -205,6 +213,7 @@ export function ChatConsole() {
             isGenerating={isGenerating}
             selectedModelId={selectedModelId}
             sendsFakeHistory={sendsFakeHistory}
+            messages={activeConversation?.messages}
             availableModels={availableModels}
             providersWithKey={providersWithKey}
             onModelChange={session.changeModel}
@@ -222,6 +231,7 @@ export function ChatConsole() {
           auditLogs={auditLogs}
           mobileOpen={rightDrawerOpen}
           onCloseMobile={() => setRightDrawerOpen(false)}
+          onExportCsv={exportTelemetryCsv}
         />
       </div>
     </div>
