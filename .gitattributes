@@ -1,2 +1,4 @@
 # 차단 장치는 sh로 돈다. Windows에서 받아도 줄 끝이 LF여야 실행된다.
 .githooks/* text eol=lf
+# 테스트의 고정 응답. 어느 클론에서도 같은 바이트로 받아지게 줄 끝을 LF로 고정한다.
+src/core/providers/__fixtures__/** text eol=lf

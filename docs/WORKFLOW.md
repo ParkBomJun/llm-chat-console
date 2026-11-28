@@ -105,6 +105,9 @@ npm run setup
 - `npm run sync`나 `npm run ship`을 실행하기 전에 개발 서버(`npm run dev`)를
   끄면 이 질문이 거의 나오지 않는다.
 - 차단 장치는 Git for Windows에 든 sh로 돈다. 따로 설치할 것은 없다.
+- 테스트의 고정 응답(`src/core/providers/__fixtures__/`)은 `.gitattributes`로
+  줄 끝을 LF로 고정했다. 이미 CRLF로 받아 둔 파일은 다시 받기 전까지 그대로
+  남지만, 테스트 도구가 읽을 때 LF로 맞추므로 그대로 두어도 테스트는 같다.
 
 ## 규칙 파일이 읽히는 곳
 

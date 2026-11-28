@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TOOLS } from "../tools";
@@ -6,7 +5,7 @@ import type { ChatRequest, ProviderEvent } from "../types";
 import { createGeminiAdapter } from "./gemini";
 
 export { sseResponse, steppingClock } from "./anthropic.testkit";
-import { steppingClock } from "./anthropic.testkit";
+import { readFixtureFile, steppingClock } from "./anthropic.testkit";
 
 /** 진짜처럼 보이지 않게 지은 가짜 키 */
 export const GEMINI_TEST_KEY = "gemini-test-key-not-a-real-credential";
@@ -18,7 +17,7 @@ const FIXTURE_DIR = join(
 );
 
 export function geminiFixture(name: string): string {
-  return readFileSync(join(FIXTURE_DIR, name), "utf8");
+  return readFixtureFile(join(FIXTURE_DIR, name));
 }
 
 export interface GeminiRecordedRequest {

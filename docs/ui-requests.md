@@ -8,9 +8,10 @@
   제공자 이름, 도구 호출과 결과 표시, 자동 실행 구분, 반복 한도 안내, 조회 도구
   시나리오, 시스템 프롬프트 칸, 단가 단위, Gemini 키 입력, 새 입력 열, 가짜
   기록 안내).
-- 새 값은 모두 `useChatSession()`이 돌려준다. `ChatConsole.tsx`에서 props로
-  내려 주는 일은 코어 작업자가 한다. 받을 컴포넌트와 prop 이름을
-  `docs/core-requests.md`에 적어 주면 연결한다.
+- 새 값은 모두 `useChatSession()`이 돌려준다. `ChatConsole.tsx`에서 새
+  컴포넌트를 끼우고 그 값을 props로 넘기는 줄은 화면 작업자가 직접 고칠 수
+  있다(범위는 `AGENTS.md`의 "담당"). 고친 줄은 보고와 `docs/core-requests.md`에
+  적는다. 그 밖의 로직이 필요하면 `docs/core-requests.md`에 요청한다.
 
 ## 1. 저장 켜기와 끄기, 전체 삭제 (`SettingsPanel.tsx`)
 
