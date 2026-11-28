@@ -133,7 +133,8 @@ export function isTelemetryEntry(v: unknown): v is TelemetryEntry {
     str(v.modelId) &&
     str(v.currency) &&
     bool(v.cacheReused) &&
-    oneOf("ok", "error")(v.outcome) &&
+    oneOf("ok", "error", "aborted")(v.outcome) &&
+    opt(v.usageStatus, oneOf("unknown", "partial")) &&
     opt(v.recordedAt, str) &&
     [
       v.sequence,

@@ -46,6 +46,45 @@ describe("측정 내보내기", () => {
     expect(row).toMatchObject({ time: "10:00:00", conversationTitle: "" });
   });
 
+  it("사용량을 알 수 없는 행은 토큰과 비용을 비우고, 일부만 받은 행은 값을 둔다", () => {
+    const unknown = entry({
+      outcome: "aborted",
+      usageStatus: "unknown",
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      costCu: 0,
+      ttftMs: 0,
+    });
+    const partial = entry({ outcome: "aborted", usageStatus: "partial", ttftMs: 210 });
+    const [first, second, third] = toCsvRows(
+      [unknown, partial, entry()],
+      INITIAL_CONVERSATIONS
+    );
+
+    expect(first).toMatchObject({
+      outcome: "aborted",
+      usage: "unknown",
+      inputTokens: null,
+      outputTokens: null,
+      cacheReadTokens: null,
+      cacheWriteTokens: null,
+      cost: null,
+      ttftMs: null,
+    });
+    expect(second).toMatchObject({
+      outcome: "aborted",
+      usage: "partial",
+      inputTokens: 1104,
+      cost: 0.002376,
+      ttftMs: 210,
+    });
+    expect(third).toMatchObject({ outcome: "ok", usage: "complete" });
+    expect(buildTelemetryCsv([unknown], INITIAL_CONVERSATIONS)).toContain(
+      ",gemini-4-hydrogen,,,,,USD,,,중단,알 수 없음\r\n"
+    );
+  });
+
   it("대화를 지정하면 그 대화의 행만, 지정하지 않으면 전체를 담는다", () => {
     const only = buildTelemetryCsv(INITIAL_TELEMETRY, INITIAL_CONVERSATIONS, "conv-01");
     const all = buildTelemetryCsv(INITIAL_TELEMETRY, INITIAL_CONVERSATIONS);

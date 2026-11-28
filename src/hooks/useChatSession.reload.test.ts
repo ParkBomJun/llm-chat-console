@@ -32,6 +32,38 @@ afterEach(() => {
 });
 
 describe("새로 고침 시점에 진행 중이던 것 (mock)", () => {
+  it("받던 중에 끊긴 요청은 사용량을 알 수 없는 측정 행을 하나 남기고, 다시 새로 고쳐도 늘지 않는다", async () => {
+    const store = createMemoryStore();
+    const first = await openSession(store);
+    act(() => first.result.current.createConversation());
+    act(() => {
+      first.result.current.send("긴 설명을 부탁해");
+    });
+    await advance(1_500);
+    const conversationId = first.result.current.activeConversationId;
+    const before = first.result.current.telemetry.length;
+
+    const second = await reload(first, store);
+
+    const rows = second.result.current.telemetry;
+    expect(rows).toHaveLength(before + 1);
+    expect(rows.at(-1)).toMatchObject({
+      conversationId,
+      outcome: "aborted",
+      usageStatus: "unknown",
+      inputTokens: 0,
+      outputTokens: 0,
+      costCu: 0,
+      ttftMs: 0,
+    });
+
+    // 정리한 상태는 다른 변경이 없어도 저장되므로 같은 행이 그대로 돌아온다.
+    await settleSaves();
+    const third = await reload(second, store);
+
+    expect(third.result.current.telemetry).toEqual(rows);
+  });
+
   it("글자가 나오던 응답은 받은 데까지 남기고 중단으로 마무리한다", async () => {
     const store = createMemoryStore();
     const first = await openSession(store);

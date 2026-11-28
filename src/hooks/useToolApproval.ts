@@ -5,6 +5,7 @@ import { createToolTurn, executeFakeTool, TOOLS } from "@/core";
 import type { ProviderAdapter, ToolResultEvent } from "@/core";
 import type { Conversation, ModelId } from "@/types/console";
 import { toAssistantMessage, toProviderHistory } from "./providerHistory";
+import { idleMeter } from "./toolTurnTypes";
 import type { useToolTurns } from "./useToolTurns";
 
 interface ToolApprovalDeps {
@@ -84,6 +85,7 @@ export function useToolApproval(
           promptText: "",
           messageId,
           system,
+          meter: idleMeter(),
         };
         turns.adoptTurn(turnId, rt);
       }

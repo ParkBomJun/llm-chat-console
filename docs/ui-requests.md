@@ -157,6 +157,62 @@
   필요하면 요청한다).
 - 잘려도 무엇인지 알 수 있게 `title`이나 `aria-label`에 전체 이름을 둔다.
 
+## 9. 중단된 요청의 측정 행과 "알 수 없음" 합계 (`TelemetryTable.tsx`, `TelemetryPanel.tsx`, `telemetryFormat.ts`)
+
+중단된 요청(중단 버튼, 키 변경, 대화 전환, 새로 고침)도 이제 측정 행을 남긴다.
+제공자에 도착한 요청은 청구될 수 있는데, 사용량은 응답 끝에 오므로 대부분 받지
+못한다. 받지 못한 값을 0으로 보여 주면 합계가 실제보다 적어 보인다.
+
+**지금은 이렇게 보인다:** 중단 행이 정상 행처럼 보이고(결과 표시가 `error`가
+아니면 정상으로 그린다), 토큰과 비용이 0, 첫 글자 시간이 `0ms`로 나온다. 패널의
+합계와 평균 TTFT에도 0으로 들어간다.
+
+새 필드 (`TelemetryEntry`):
+
+| 필드 | 값 | 뜻 |
+| --- | --- | --- |
+| `outcome` | `"ok"`, `"error"`, **`"aborted"`** | `aborted`는 끝나기 전에 끊긴 요청 |
+| `usageStatus` | 없음, `"partial"`, `"unknown"` | 없음: 받은 값 그대로. `partial`: 받은 데까지(실제는 더 많을 수 있다). `unknown`: 받지 못했다 |
+
+`usageStatus === "unknown"`인 행의 `inputTokens`, `outputTokens`,
+`cacheReadTokens`, `cacheWriteTokens`, `costCu`는 0이 들어 있지만 **뜻이 없는
+값**이다. 화면이 숫자로 읽고 있어 형을 `null`로 바꾸지 않았다.
+
+- **행 (`TelemetryTable.tsx`)**
+  - `outcome === "aborted"`면 결과 칸에 "중단"을 보인다(정상, 오류와 다른 표시).
+  - `usageStatus === "unknown"`이면 토큰 네 칸과 비용 칸에 `0` 대신 "알 수
+    없음"(좁으면 `—`와 `title="알 수 없음"`)을 보인다. 가리는 함수:
+    `isUsageUnknown(entry)` (`@/hooks/telemetrySummary`).
+  - `usageStatus === "partial"`이면 값을 그대로 보이되 "이상"의 뜻이 드러나게
+    한다. 예: 비용 뒤에 `+`, `title="받은 데까지의 값"`.
+  - `outcome === "aborted"`이고 `ttftMs === 0`이면 첫 글자 시간에 `0ms` 대신
+    `—`를 보인다(첫 글자 전에 끊겼다).
+- **합계 (`TelemetryPanel.tsx`, `telemetryFormat.ts`)**
+  - 합계는 `summarizeTelemetry(visibleEntries)`(`@/hooks/telemetrySummary`)로
+    낸다. 알 수 없는 행을 더하지 않는다.
+
+    | 값 | 내용 |
+    | --- | --- |
+    | `requestCount` | 요청 수(알 수 없는 요청 포함) |
+    | `unknownUsageCount` | 사용량을 알 수 없는 요청 수 |
+    | `partialUsageCount` | 일부만 받아 합계에 그만큼만 들어간 요청 수 |
+    | `newInputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` | 알 수 없는 행을 뺀 합 |
+    | `byCurrency[]` | `{ currency, requestCount, cost, unknownUsageCount }`. 행에 나온 통화만, 나온 순서대로 |
+
+  - `unknownUsageCount > 0`이면 합계 옆에 **"사용량을 알 수 없는 요청 N건"**을
+    보인다. 통화별 합계에는 그 통화의 `unknownUsageCount`를 함께 보이면 어느
+    합계가 적게 잡혔는지 알 수 있다. 문구 예: "실제 청구액은 더 클 수 있습니다".
+  - `partialUsageCount > 0`이면 "일부만 받은 요청 M건"을 함께 보인다.
+  - 평균 TTFT는 첫 글자를 받은 행만으로 낸다(`outcome === "aborted" && ttftMs === 0`
+    제외).
+  - `summarizeTotalsByCurrency`는 CU와 USD를 항상 돌려주지만
+    `summarizeTelemetry`의 `byCurrency`는 행에 나온 통화만 준다. 빈 통화도
+    보이려면 화면에서 채운다.
+- **CSV (2절)**: 열이 하나 늘었다(맨 끝 "사용량": 전체, 일부, 알 수 없음).
+  "결과"에는 "중단"이 더 있다. 알 수 없는 행은 토큰과 비용이 빈칸이다.
+  문자열은 그대로 내려받게 하면 된다.
+- 테스트 픽스처는 고치지 않아도 된다. `usageStatus`는 선택 필드다.
+
 ## 처리한 것 (`docs/core-requests.md`)
 
 | 요청 | 처리 |

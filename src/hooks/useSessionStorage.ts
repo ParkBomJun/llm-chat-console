@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import type { KeyValueStore, LoadResult, SessionSnapshot } from "@/storage";
 import { highestUid, settleRestoredConversations } from "./settleRestored";
+import { abortedEntriesForReload } from "./telemetryEntries";
 import { formatNowTime } from "./time";
 import type { useAuditLog } from "./useAuditLog";
 import type { useConversations } from "./useConversations";
@@ -48,16 +49,17 @@ export function useSessionStorage(deps: SessionStorageDeps) {
     ]
   );
 
-  const onLoaded = (result: LoadResult) => {
+  /** 불러온 내용을 화면 상태로 옮긴다. 옮기면서 고친 것이 있으면 true */
+  const onLoaded = (result: LoadResult): boolean => {
     if (result.status === "version_mismatch" || result.status === "corrupt") {
       // 읽을 수 없는 내용. 빈 상태 그대로 시작한다.
-      return;
+      return false;
     }
     if (result.status !== "ok" || !result.persistenceEnabled) {
       // 저장된 것이 없다. 처음 방문했을 때처럼 예시 대화로 시작한다.
       conv.restoreDefaults();
       telemetry.restoreDefaults();
-      return;
+      return false;
     }
     const saved = result.snapshot;
     // 새로 고치던 시점에 진행 중이던 응답과 도구 호출을 정리한다.
@@ -77,9 +79,20 @@ export function useSessionStorage(deps: SessionStorageDeps) {
       activeConversationId: saved.activeConversationId,
       selectedModelId: saved.selectedModelId,
     });
-    telemetry.replace(saved.telemetry);
+    // 받던 중에 끊긴 요청도 측정 행을 남긴다. 사용량은 알 수 없다.
+    const abortedRows = abortedEntriesForReload(
+      saved.conversations,
+      saved.telemetry,
+      formatNowTime(),
+      new Date().toISOString()
+    );
+    telemetry.replace([...saved.telemetry, ...abortedRows]);
     audit.replace(saved.auditLogs);
     access.setSystem(saved.system);
+    return (
+      abortedRows.length > 0 ||
+      conversations.some((c, i) => c !== saved.conversations[i])
+    );
   };
 
   const persistence = useSessionPersistence({ store, snapshot, onLoaded });

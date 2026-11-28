@@ -38,8 +38,11 @@ interface Options {
   store?: KeyValueStore;
   /** 지금 상태. 바뀌면 저장한다. */
   snapshot: SessionSnapshot;
-  /** 읽기가 끝났을 때 한 번 불린다. 여기서 상태를 채운다. */
-  onLoaded: (result: LoadResult) => void;
+  /**
+   * 읽기가 끝났을 때 한 번 불린다. 여기서 상태를 채운다. 옮기면서 내용을
+   * 고쳤으면 true를 돌려준다(그 상태를 한 번 저장한다).
+   */
+  onLoaded: (result: LoadResult) => boolean;
 }
 
 /**
@@ -61,6 +64,8 @@ export function useSessionPersistence({ store, snapshot, onLoaded }: Options) {
   const onLoadedRef = useRef(onLoaded);
   const baselineRef = useRef<SessionSnapshot | null>(null);
   const dirtyRef = useRef(false);
+  /** 불러오면서 내용을 고쳤으면 true. 그 상태를 한 번 저장한다. */
+  const resaveRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -73,7 +78,7 @@ export function useSessionPersistence({ store, snapshot, onLoaded }: Options) {
     let cancelled = false;
     void persister.load().then((result) => {
       if (cancelled) return;
-      onLoadedRef.current(result);
+      resaveRef.current = onLoadedRef.current(result);
       if (result.status === "unavailable") {
         setStatus("unavailable");
         return;
@@ -105,9 +110,12 @@ export function useSessionPersistence({ store, snapshot, onLoaded }: Options) {
   }, [cancelPendingSave, persister]);
 
   // 불러온 직후와 지운 직후의 상태를 기준으로 삼는다. 그 상태는 다시 쓰지 않는다.
+  // 다만 불러오면서 고친 것(중단으로 마무리한 응답, 그 요청의 측정 행)이 있으면
+  // 한 번 저장해, 다음에 불러올 때 같은 정리를 되풀이하지 않게 한다.
   useEffect(() => {
     baselineRef.current = latestRef.current;
-    dirtyRef.current = false;
+    dirtyRef.current = resaveRef.current;
+    resaveRef.current = false;
   }, [status, eraseCount]);
 
   useEffect(() => {

@@ -83,7 +83,8 @@ describe("스트리밍 도중 대화 전환", () => {
     expect(pendingBubbles(result)).toEqual([]);
     expect(contentAtSwitch).toContain("사용자 요청으로 스트리밍이 중단되었습니다");
 
-    // 끊긴 스트림이 뒤늦게 말풍선을 고치거나 측정 행을 남기지 않는다.
+    // 중단 행은 끊는 순간에 남는다. 끊긴 스트림이 뒤늦게 말풍선을 고치거나
+    // 측정 행을 더 남기지 않는다.
     const telemetryCount = result.current.telemetry.length;
     await advance(20_000);
     expect(allMessages(result).find((m) => m.id === streaming.id)?.content).toBe(

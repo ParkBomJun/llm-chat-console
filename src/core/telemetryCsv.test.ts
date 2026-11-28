@@ -14,6 +14,7 @@ const row = (overrides: Partial<TelemetryCsvRow> = {}): TelemetryCsvRow => ({
   cost: 0.006335,
   ttftMs: 412,
   outcome: "ok",
+  usage: "complete",
   ...overrides,
 });
 
@@ -29,21 +30,52 @@ describe("측정 CSV: 형식", () => {
     expect(csv.slice(1).replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
   });
 
-  it("머리글은 정해진 열두 개 열이고, 행이 없어도 나온다", () => {
+  it("머리글은 정해진 열세 개 열이고, 행이 없어도 나온다", () => {
     expect(lines(telemetryToCsv([]))[0]).toBe(
-      "시각,대화 제목,제공자,모델,새 입력,출력,캐시 읽기,캐시 쓰기,통화,비용,첫 글자 시간(ms),결과"
+      "시각,대화 제목,제공자,모델,새 입력,출력,캐시 읽기,캐시 쓰기,통화,비용,첫 글자 시간(ms),결과,사용량"
     );
     expect(lines(telemetryToCsv([]))).toHaveLength(2);
   });
 
   it("한 행을 열 순서대로 쓴다", () => {
     expect(lines(telemetryToCsv([row()]))[1]).toBe(
-      "2026-11-28T06:29:40.000Z,워커 상태 조회,anthropic,claude-opus-5-5,1104,55,4096,0,USD,0.006335,412,정상"
+      "2026-11-28T06:29:40.000Z,워커 상태 조회,anthropic,claude-opus-5-5,1104,55,4096,0,USD,0.006335,412,정상,전체"
     );
   });
 
   it("오류 행은 결과에 오류라고 쓴다", () => {
-    expect(lines(telemetryToCsv([row({ outcome: "error" })]))[1].endsWith(",오류")).toBe(true);
+    expect(lines(telemetryToCsv([row({ outcome: "error" })]))[1]).toMatch(/,오류,전체$/);
+  });
+
+  it("사용량을 알 수 없는 중단 행은 토큰과 비용을 0이 아닌 빈칸으로 둔다", () => {
+    const unknown = row({
+      outcome: "aborted",
+      usage: "unknown",
+      inputTokens: null,
+      outputTokens: null,
+      cacheReadTokens: null,
+      cacheWriteTokens: null,
+      cost: null,
+      ttftMs: null,
+    });
+
+    expect(lines(telemetryToCsv([unknown]))[1]).toBe(
+      "2026-11-28T06:29:40.000Z,워커 상태 조회,anthropic,claude-opus-5-5,,,,,USD,,,중단,알 수 없음"
+    );
+  });
+
+  it("알 수 없는 행에 숫자가 실려 와도 내보내지 않는다", () => {
+    const line = lines(telemetryToCsv([row({ outcome: "aborted", usage: "unknown" })]))[1];
+
+    expect(line).toContain(",claude-opus-5-5,,,,,USD,,412,중단,알 수 없음");
+  });
+
+  it("일부만 받은 중단 행은 받은 값을 쓰고 일부라고 적는다", () => {
+    const partial = row({ outcome: "aborted", usage: "partial", outputTokens: 1 });
+
+    expect(lines(telemetryToCsv([partial]))[1]).toMatch(
+      /,1104,1,4096,0,USD,0\.006335,412,중단,일부$/
+    );
   });
 
   it("작은 비용도 지수 표기 없이 쓴다", () => {

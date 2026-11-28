@@ -2,20 +2,20 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { createToolTurn, executeFakeTool, findTool, TOOLS } from "@/core";
-import type { ProviderEvent, ToolResultEvent } from "@/core";
-import { formatNowTime, formatShortTime } from "./time";
+import type { ProviderEvent, ToolTurnEvent } from "@/core";
+import { formatNowTime } from "./time";
 import {
+  idleMeter,
   NO_USAGE,
-  type TurnContext,
   type TurnRuntime,
   type TurnStart,
 } from "./toolTurnTypes";
-import { describeAutoToolRun, describeToolDecision } from "./toolDecision";
 import { loopLimitNotice, pendingAssistantMessage } from "./turnMessages";
 import type { useAuditLog } from "./useAuditLog";
 import type { useConversations } from "./useConversations";
 import type { useProviderStream } from "./useProviderStream";
 import type { useTelemetry } from "./useTelemetry";
+import { useToolResultRecorder } from "./useToolResultRecorder";
 
 interface ToolTurnDeps {
   conv: ReturnType<typeof useConversations>;
@@ -29,7 +29,7 @@ interface ToolTurnDeps {
 /**
  * 도구 루프를 화면 상태와 잇는다.
  * 요청마다 응답 말풍선과 측정 행을 하나씩 만들고, 도구 호출이 처리될 때마다
- * 감사 로그와 안내 메시지를 남긴다. 승인을 기다리는 동안에는 스트림이 돌지
+ * 감사 로그와 안내 메시지를 남긴다. 끝나기 전에 끊긴 요청도 측정 행을 남긴다. 승인을 기다리는 동안에는 스트림이 돌지
  * 않으며, 결정이 모두 나면 다음 요청을 보낸다.
  */
 export function useToolTurns(deps: ToolTurnDeps) {
@@ -42,60 +42,34 @@ export function useToolTurns(deps: ToolTurnDeps) {
     conversationsRef.current = conv.conversations;
   }, [conv.conversations]);
 
-  const recordResult = useCallback(
-    (rt: TurnContext, messageId: string, event: ToolResultEvent) => {
-      const decidedAt = formatNowTime();
-      const call = { toolName: event.call.name, input: event.call.input };
-      const outcome =
-        event.resolution === "auto"
-          ? describeAutoToolRun(call, event.result.isError)
-          : describeToolDecision(call, event.resolution);
-      const decision = event.resolution === "rejected" ? "rejected" : "approved";
-      const title =
-        conversationsRef.current.find((c) => c.id === rt.conversationId)
-          ?.title ?? "";
+  const recordResult = useToolResultRecorder({
+    conv,
+    audit,
+    nextUid,
+    conversationsRef,
+  });
 
-      conv.recordToolResult(
-        { conversationId: rt.conversationId, messageId },
-        {
-          callId: event.call.id,
-          status: event.resolution,
-          result: event.result,
-          decidedAt,
-        }
-      );
-      conv.append(
-        rt.conversationId,
-        [
-          {
-            id: nextUid("audit-msg"),
-            role: "audit_notice",
-            modelId: rt.modelId,
-            content: outcome.noticeText,
-            timestamp: decidedAt,
-            auditResult: {
-              toolName: event.call.name,
-              decision,
-              resolution: event.resolution,
-            },
-          },
-        ],
-        { summaryTag: outcome.summaryTag, updatedAt: formatShortTime() }
-      );
-      audit.add({
-        id: nextUid("audit"),
-        timestamp: decidedAt,
+  /**
+   * 보낸 요청이 끝나기 전에 끊겼을 때 측정 행을 남긴다. 제공자에 도착한 요청은
+   * 청구될 수 있으므로 건수에서 빠지지 않게 한다. 이미 행을 남긴 요청이나
+   * 보낸 요청이 없는 턴에는 아무것도 하지 않는다.
+   */
+  const recordAborted = useCallback(
+    (rt: TurnRuntime) => {
+      if (!rt.meter.open) return;
+      rt.meter.open = false;
+      rt.meter.abortedRowId = nextUid("tel");
+      telemetry.record({
+        id: rt.meter.abortedRowId,
         conversationId: rt.conversationId,
-        conversationTitle: title,
+        timestamp: formatNowTime(),
         modelId: rt.modelId,
-        toolName: event.call.name,
-        target: outcome.target,
-        decision,
-        resolution: event.resolution,
-        note: outcome.auditNote,
+        usage: rt.meter.usage,
+        ttftMs: rt.meter.ttftMs,
+        outcome: "aborted",
       });
     },
-    [audit, conv, nextUid]
+    [nextUid, telemetry]
   );
 
   const runTurn = useCallback(
@@ -103,18 +77,26 @@ export function useToolTurns(deps: ToolTurnDeps) {
       const rt = turnsRef.current.get(turnId);
       if (!rt) return;
       activeTurnIdRef.current = turnId;
-      let ttftMs = 0;
-      let usage = NO_USAGE;
-      const recordTelemetry = (outcome: "ok" | "error") =>
+      const recordTelemetry = (outcome: "ok" | "error") => {
+        const { usage, ttftMs } = rt.meter;
+        rt.meter.open = false;
         telemetry.record({
           id: nextUid("tel"),
           conversationId: rt.conversationId,
           timestamp: formatNowTime(),
           modelId: rt.modelId,
-          usage,
+          // 사용량 없이 끝난 오류(인증 실패 등)는 처리되지 않은 요청으로 본다.
+          usage: usage ?? (outcome === "error" ? NO_USAGE : null),
           ttftMs,
           outcome,
         });
+      };
+      // 끊긴 뒤에 어댑터가 넘겨준 사용량은 이미 남긴 중단 행에 채운다.
+      const onLateEvent = (event: ToolTurnEvent) => {
+        const rowId = rt.meter.abortedRowId;
+        if (event.type !== "provider" || event.event.type !== "usage") return;
+        if (rowId) telemetry.fillUsage(rowId, event.event.usage);
+      };
 
       stream.start(
         (signal) => rt.turn.run(signal),
@@ -123,8 +105,7 @@ export function useToolTurns(deps: ToolTurnDeps) {
           const target = { conversationId, messageId: rt.messageId };
           switch (event.type) {
             case "request_start":
-              ttftMs = 0;
-              usage = NO_USAGE;
+              rt.meter = { ...idleMeter(), open: true };
               if (event.index === 1) break;
               // 두 번째 요청부터는 응답마다 새 말풍선을 만든다.
               rt.messageId = nextUid("msg");
@@ -147,7 +128,7 @@ export function useToolTurns(deps: ToolTurnDeps) {
             case "provider": {
               const e = event.event;
               if (e.type === "first_token") {
-                ttftMs = e.ttftMs;
+                rt.meter.ttftMs = e.ttftMs;
                 conv.applyEvent(target, e);
               } else if (e.type === "text_delta") {
                 conv.applyEvent(target, e);
@@ -166,13 +147,16 @@ export function useToolTurns(deps: ToolTurnDeps) {
                   nextUid("tool")
                 );
               } else if (e.type === "usage") {
-                usage = e.usage;
+                rt.meter.usage = e.usage;
               } else if (e.type === "done") {
-                if (e.stopReason === "aborted") break;
+                if (e.stopReason === "aborted") {
+                  recordAborted(rt);
+                  break;
+                }
                 conv.applyEvent(target, e);
                 recordTelemetry("ok");
               } else {
-                ttftMs = e.elapsedMs;
+                rt.meter.ttftMs = e.elapsedMs;
                 conv.applyEvent(target, e, { retryPrompt: rt.promptText });
                 recordTelemetry("error");
               }
@@ -212,10 +196,19 @@ export function useToolTurns(deps: ToolTurnDeps) {
               }
               break;
           }
-        }
+        },
+        onLateEvent
       );
     },
-    [conv, nextUid, onProviderEvent, recordResult, stream, telemetry]
+    [
+      conv,
+      nextUid,
+      onProviderEvent,
+      recordAborted,
+      recordResult,
+      stream,
+      telemetry,
+    ]
   );
 
   /** 새 사용자 메시지에 대한 루프를 시작한다. */
@@ -232,20 +225,26 @@ export function useToolTurns(deps: ToolTurnDeps) {
         promptText: start.promptText,
         messageId: start.messageId,
         system: start.request.system ?? "",
+        meter: idleMeter(),
       });
       runTurn(start.turnId);
     },
     [runTurn]
   );
 
-  /** 돌고 있던 루프를 버리고, 그 턴에 남은 미처리 호출을 닫는다. */
+  /**
+   * 돌고 있던 루프를 버리고, 그 턴에 남은 미처리 호출을 닫는다. 보내 둔 요청이
+   * 있었으면 중단 행을 남긴다.
+   */
   const cancelActive = useCallback(() => {
     const turnId = activeTurnIdRef.current;
     if (!turnId) return;
+    const rt = turnsRef.current.get(turnId);
+    if (rt) recordAborted(rt);
     turnsRef.current.delete(turnId);
     activeTurnIdRef.current = null;
     conv.skipTurnToolCalls(turnId, formatNowTime());
-  }, [conv]);
+  }, [conv, recordAborted]);
 
   const forget = useCallback((conversationId?: string) => {
     for (const [turnId, rt] of turnsRef.current) {

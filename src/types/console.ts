@@ -151,9 +151,27 @@ export interface TelemetryEntry {
   costCu: number;
   /** costCu의 단위 (예: "CU", "USD") */
   currency: string;
+  /** 첫 글자 도달 시간. 첫 글자 전에 중단된 요청은 0이다. */
   ttftMs: number;
-  outcome: "ok" | "error";
+  /**
+   * - ok: 응답이 끝까지 왔다.
+   * - error: 오류로 끝났다.
+   * - aborted: 끝나기 전에 끊겼다(중단 버튼, 키 변경, 대화 전환, 새로 고침).
+   *   제공자에 이미 도착한 요청이면 청구될 수 있다.
+   */
+  outcome: TelemetryOutcome;
+  /**
+   * 사용량을 다 받지 못한 행에만 있다. 없으면 제공자가 준 값 그대로다.
+   * - unknown: 사용량을 전혀 받지 못했다. 토큰과 비용 필드는 0이지만 "0"이
+   *   아니라 "알 수 없음"이다. 합계에 넣지 말고 건수로 따로 센다.
+   * - partial: 끊기기 전에 받은 데까지의 값이다(보통 입력 쪽만). 실제 사용량은
+   *   이보다 많을 수 있다.
+   */
+  usageStatus?: TelemetryUsageStatus;
 }
+
+export type TelemetryOutcome = "ok" | "error" | "aborted";
+export type TelemetryUsageStatus = "unknown" | "partial";
 
 export interface AuditLogEntry {
   id: string;

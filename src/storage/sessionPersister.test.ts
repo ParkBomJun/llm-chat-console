@@ -44,6 +44,22 @@ describe("저장 후 불러오기", () => {
     expect(result).toEqual({ status: "ok", snapshot: original, persistenceEnabled: true });
   });
 
+  it("중단 행과 사용량 표시가 그대로 돌아오고, 표시가 없는 예전 행도 읽힌다", async () => {
+    const original = snapshot();
+    original.telemetry.push(
+      { ...INITIAL_TELEMETRY[0], id: "tel-a", outcome: "aborted", usageStatus: "unknown" },
+      { ...INITIAL_TELEMETRY[0], id: "tel-b", outcome: "aborted", usageStatus: "partial" }
+    );
+    const store = await saved(original);
+
+    const result = await createSessionPersister(store).load();
+
+    expect(result).toMatchObject({ status: "ok" });
+    if (result.status !== "ok") return;
+    expect(result.snapshot.telemetry).toEqual(original.telemetry);
+    expect("usageStatus" in result.snapshot.telemetry[0]).toBe(false);
+  });
+
   it("아무것도 없으면 empty다", async () => {
     const result = await createSessionPersister(createMemoryStore()).load();
 
@@ -101,6 +117,8 @@ describe("읽을 수 없는 저장 내용", () => {
       c.messages[1].providerMessage = { role: "assistant", content: [{ type: "mystery" }] };
     }],
     ["측정 행의 숫자가 글자다", (e) => e.set("telemetry", [{ ...INITIAL_TELEMETRY[0], costCu: "4.97" }])],
+    ["측정 행의 사용량 표시가 모르는 값이다", (e) => e.set("telemetry", [{ ...INITIAL_TELEMETRY[0], usageStatus: "guess" }])],
+    ["측정 행의 결과가 모르는 값이다", (e) => e.set("telemetry", [{ ...INITIAL_TELEMETRY[0], outcome: "lost" }])],
     ["측정 기록이 배열이 아니다", (e) => e.set("telemetry", { rows: [] })],
     ["감사 로그 항목이 null이다", (e) => e.set("audit", [null])],
   ];
