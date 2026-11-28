@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,9 +15,10 @@ import {
   writeConfig,
 } from "./headers.mjs";
 import { createDemoServer } from "./serve.mjs";
+import { readText } from "../workflow/testkit.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const TEMPLATE = JSON.parse(readFileSync(join(ROOT, CONFIG_NAME), "utf8"));
+const TEMPLATE = JSON.parse(readText(join(ROOT, CONFIG_NAME)));
 const hash = (text) => `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
 
 const dirs = [];
@@ -110,7 +111,7 @@ describe("응답 헤더 설정 만들기", () => {
     );
     expect(directive(csp, "style-src")).toBe("style-src 'self'");
     expect(config.globalHeaders["X-Frame-Options"]).toBe("DENY");
-    expect(JSON.parse(readFileSync(join(dir, CONFIG_NAME), "utf8"))).toEqual(config);
+    expect(JSON.parse(readText(join(dir, CONFIG_NAME)))).toEqual(config);
     expect(checkHeadersConfig(dir)).toEqual([]);
   });
 

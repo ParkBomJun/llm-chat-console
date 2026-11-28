@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { crlfFiles } from "./eol.mjs";
 import { git, gitPath } from "./lib.mjs";
 import { HOOKS_PATH } from "./setup.mjs";
 import { table } from "./where.mjs";
@@ -101,8 +102,21 @@ export function diagnose({ cwd = process.cwd() } = {}) {
     missing.length > 0
       ? `없는 파일: ${missing.join(", ")}`
       : crlf.length > 0
-        ? `CRLF인 파일: ${crlf.join(", ")}. git add --renormalize .githooks 후 다시 받습니다.`
+        ? `CRLF인 파일: ${crlf.join(", ")}. npm run eol을 실행합니다.`
         : `LF (${present.length}개 파일)`
+  );
+
+  // 추적 파일의 줄 끝. .gitattributes가 LF로 고정하지만 그 전에 받은 파일은 남는다.
+  const eol = crlfFiles(root);
+  const sample = (paths) => `${paths.slice(0, 3).join(", ")}${paths.length > 3 ? " 등" : ""}`;
+  add(
+    "추적 파일의 줄 끝",
+    eol.working.length === 0 && eol.index.length === 0,
+    eol.index.length > 0
+      ? `저장소에 CRLF로 커밋된 파일 ${eol.index.length}개(${sample(eol.index)}). git add --renormalize . 뒤 커밋합니다.`
+      : eol.working.length > 0
+        ? `CRLF로 받아진 파일 ${eol.working.length}개(${sample(eol.working)}). npm run eol을 실행합니다.`
+        : "LF"
   );
 
   // 이메일 값은 출력하지 않는다.

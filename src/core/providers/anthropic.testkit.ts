@@ -22,10 +22,17 @@ export function normalizeEol(text: string): string {
   return text.replace(/\r\n?/g, "\n");
 }
 
-/** 고정 응답 파일을 읽는다. 줄 끝은 항상 LF다. */
-export function readFixtureFile(path: string): string {
+/**
+ * 저장소의 글자 파일(소스, 설정, 고정 응답)을 읽는다. 줄 끝은 항상 LF다.
+ * src의 테스트는 파일 내용을 읽을 때 readFileSync 대신 이것을 쓴다
+ * (scripts/workflow/eol.test.mjs가 지킨다).
+ */
+export function readTextFile(path: string): string {
   return normalizeEol(readFileSync(path, "utf8"));
 }
+
+/** 고정 응답 파일을 읽는다. 줄 끝은 항상 LF다. */
+export const readFixtureFile = readTextFile;
 
 export function fixture(name: string): string {
   return readFixtureFile(join(FIXTURE_DIR, name));

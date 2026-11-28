@@ -4,6 +4,7 @@ import type {
   Conversation,
   InterruptReason,
 } from "@/types/console";
+import { IN_FLIGHT_SUMMARIES, INTERRUPTED_SUMMARY } from "./conversationUpdates";
 import { closeUnresolvedCalls } from "./toolCallUpdates";
 
 /**
@@ -80,17 +81,39 @@ export function settleRestoredConversations(
   return conversations.map((conversation) => {
     const lifted = conversation.messages.map(liftLegacyInterruptNote);
     const messages = lifted.map((m) => settleMessage(m, decidedAt));
-    if (messages.every((m, i) => m === conversation.messages[i])) {
+    const summaryTag = settledSummary(conversation, lifted, messages);
+    if (
+      summaryTag === conversation.summaryTag &&
+      messages.every((m, i) => m === conversation.messages[i])
+    ) {
       return conversation;
     }
-    // 문구만 옮긴 대화는 요약을 그대로 둔다.
-    const interrupted = messages.some((m, i) => m !== lifted[i]);
-    return {
-      ...conversation,
-      ...(interrupted ? { summaryTag: "새로 고침으로 중단됨" } : {}),
-      messages,
-    };
+    return { ...conversation, summaryTag, messages };
   });
+}
+
+/**
+ * 정리한 뒤의 목록 요약.
+ * - 이번에 중단으로 마무리한 응답이 있으면 새로 고침 중단이다.
+ * - 예전 버전은 중단한 뒤에도 요약을 "스트리밍 중"으로 남겨 저장했다. 받는
+ *   중인 응답이 없는데 그런 요약이 남아 있으면 마지막 중단의 사유로 바꾼다.
+ * - 그 밖에는(문구만 옮긴 대화 포함) 그대로 둔다.
+ */
+function settledSummary(
+  conversation: Conversation,
+  lifted: ChatMessage[],
+  messages: ChatMessage[]
+): string {
+  if (messages.some((m, i) => m !== lifted[i] && m.interruptedBy === "reload")) {
+    return INTERRUPTED_SUMMARY.reload;
+  }
+  if (!IN_FLIGHT_SUMMARIES.includes(conversation.summaryTag)) {
+    return conversation.summaryTag;
+  }
+  const last = messages.findLast((m) => m.role === "assistant");
+  return last?.interruptedBy
+    ? INTERRUPTED_SUMMARY[last.interruptedBy]
+    : conversation.summaryTag;
 }
 
 /**
