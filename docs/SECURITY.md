@@ -121,11 +121,11 @@ HTML에 든 인라인 스크립트와 스타일의 해시를 계산해 채운 �
 
 - **인라인 스크립트**는 해시로만 허용한다. 지금은 테마 초기화 스크립트와 Next.js가
   넣는 것(청크 목록, 페이지 데이터)이다.
-- **인라인 스타일**은 Next.js의 기본 404 페이지에만 있다(스타일 태그 하나와
-  `style` 속성 넷). 태그는 해시로, 속성은 `'unsafe-hashes'`와 해시로 허용한다.
-  `'unsafe-hashes'`는 적어 둔 해시와 같은 속성값만 허용하는 것이며
-  `'unsafe-inline'`과 다르다. 화면이 자체 404 페이지를 만들면 이 예외가
-  사라진다(`docs/ui-requests.md`).
+- **인라인 스타일**은 지금 없다. 화면이 자체 404 페이지(`src/app/not-found.tsx`)를
+  만들기 전에는 Next.js의 기본 404 페이지가 `style` 속성을 써서 `'unsafe-hashes'`
+  예외가 들어갔지만, 지금 빌드의 정책은 `style-src 'self'`다. 인라인 스타일이
+  다시 생기면 빌드가 해시를 계산해 넣는다(태그는 해시, 속성은 `'unsafe-hashes'`와
+  해시). `'unsafe-inline'`은 어느 경우에도 넣지 않는다.
 - `Strict-Transport-Security`에 `includeSubDomains`와 `preload`는 넣지 않았다.
   사용자 지정 도메인의 다른 하위 도메인까지 묶게 되므로, 넣을지는 도메인을 가진
   사람이 정한다.
