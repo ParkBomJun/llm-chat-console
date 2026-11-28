@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:demo": "node scripts/demo/build.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run && vitest run --config vitest.workflow.config.mts",

@@ -69,6 +69,9 @@ npm run setup
   (`scripts/workflow`)를 따로 돌린다. 뒤쪽은 임시 git 저장소를 만들어 보므로
   Windows에서 1~2분 걸릴 수 있다. 따로 돌리려면 `npm run test:product`,
   `npm run test:workflow`를 쓴다.
+- `npm run build:demo`는 공개 사이트에 올릴 mock 전용 빌드를 `out/`에 만들고,
+  결과물에 제공자 API 주소나 SDK가 들어 있지 않은지 검사한다. 환경 변수는
+  명령이 스스로 켜므로 PowerShell과 WSL에서 같은 명령으로 돈다.
 - `npm run where`는 **그 클론에 있는 커밋만** 안다. 상대 클론에만 있고 올리지
   않은 커밋은 보이지 않으니 양쪽에서 실행한다.
 - `npm run sync`가 충돌로 멈추면 충돌한 파일을 정리해 `git add`, `git commit`

@@ -81,7 +81,8 @@ describe("도구 루프: 도중 중단", () => {
     const bubbles = assistantBubbles(result);
     expect(result.current.isGenerating).toBe(false);
     expect(bubbles.length).toBe(2);
-    expect(bubbles[1].content).toContain("중단되었습니다");
+    expect(bubbles[1].interruptedBy).toBe("user");
+    expect(bubbles[1].content).not.toContain("중단되었습니다");
     expect(bubbles.some((m) => m.isStreaming || m.isWaitingFirstToken)).toBe(false);
     // 끝난 첫 요청의 행과, 끊긴 둘째 요청의 중단 행
     expect(result.current.telemetry.length).toBe(rowsBefore + 2);

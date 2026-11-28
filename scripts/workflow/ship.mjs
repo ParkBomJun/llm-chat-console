@@ -1,4 +1,5 @@
 // npm run ship: lint, test, build가 모두 통과한 커밋만 원격에 올린다.
+// 공개 사이트용 데모 빌드(build:demo)도 함께 통과해야 한다.
 import { rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,8 @@ export const DEFAULT_CHECKS = [
   { name: "lint", command: "npm", args: ["run", "lint"] },
   { name: "test", command: "npm", args: ["test"] },
   { name: "build", command: "npm", args: ["run", "build"] },
+  // 공개 사이트에 올리는 mock 전용 빌드. 결과물에 제공자 API 주소가 없는지도 본다.
+  { name: "build:demo", command: "npm", args: ["run", "build:demo"] },
 ];
 
 /** 끝낼 때의 종료 코드를 돌려준다(0이면 성공). */

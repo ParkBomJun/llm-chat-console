@@ -9,11 +9,11 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCost,
-  createAnthropicAdapter,
   getModelById,
   TOOLS,
 } from "../src/core";
 import type { ProviderEvent, TokenUsage } from "../src/core";
+import { createAnthropicAdapter } from "../src/core/providers/anthropic";
 import { expectContractOrder } from "../src/core/providers/mock.testkit";
 
 const apiKey = process.env.ANTHROPIC_API_KEY ?? "";

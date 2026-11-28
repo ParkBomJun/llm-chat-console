@@ -70,6 +70,8 @@ export interface FakeErrorData {
   retried?: boolean;
 }
 
+export type InterruptReason = "user" | "key_change" | "reload";
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant" | "audit_notice";
@@ -97,8 +99,14 @@ export interface ChatMessage {
    * 처음 값으로 보내기 위해 둔다. 훅이 만든 응답에만 있다.
    */
   requestSystem?: string;
-  /** 저장된 대화를 불러올 때, 받던 중이던 응답이라 중단으로 마무리했으면 "reload" */
-  interruptedBy?: "reload";
+  /**
+   * 끝나기 전에 끊긴 응답에만 있다. 본문(content)에는 안내 문구를 붙이지 않으며,
+   * 받은 데까지의 글자만 들어 있다(첫 글자 전에 끊겼으면 빈 문자열).
+   * - user: 중단 버튼을 눌렀거나 대화를 바꾸거나 지웠다.
+   * - key_change: 받는 중에 그 제공자의 키를 지우거나 바꿨다.
+   * - reload: 받는 중에 새로 고치거나 탭을 닫았다.
+   */
+  interruptedBy?: InterruptReason;
   /** 도구 요청 반복이 한도에 닿아 멈췄음을 알리는 안내 메시지에만 있다. */
   loopStop?: { reason: "limit"; requestCount: number; maxRequests: number };
   /**

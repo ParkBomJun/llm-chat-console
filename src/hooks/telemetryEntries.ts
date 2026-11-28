@@ -17,21 +17,26 @@ export interface TelemetryRecord {
   usage: TokenUsage | null;
   ttftMs: number;
   outcome: TelemetryOutcome;
+  /**
+   * 오류로 끝난 요청에서, 오류 전에 응답 조각을 하나라도 받았는지. 받았다면
+   * 제공자가 요청을 처리하던 중이었다는 뜻이다.
+   */
+  responseStarted?: boolean;
 }
 
 /**
  * 받은 사용량을 어디까지 믿을 수 있는지.
  * - 중단된 요청: 받은 것이 없으면 unknown, 있으면 받은 데까지인 partial
  * - 끝까지 온 응답인데 사용량이 없으면 unknown
- * - 오류: 사용량 없이 끝난 요청(인증 실패, 한도 초과 등)은 처리되지 않은
- *   것으로 보고 0으로 둔다.
+ * - 오류: 응답이 오다가 끊긴 요청은 중단과 같다(받은 것이 있으면 partial,
+ *   없으면 unknown). 응답이 시작되기 전에 거절된 요청(인증 실패, 한도 초과
+ *   등)은 처리되지 않은 것으로 보고 0으로 둔다.
  */
-function usageStatusOf(
-  outcome: TelemetryOutcome,
-  usage: TokenUsage | null
-): TelemetryUsageStatus | undefined {
-  if (outcome === "aborted") return usage ? "partial" : "unknown";
-  if (outcome === "ok" && !usage) return "unknown";
+function usageStatusOf(item: TelemetryRecord): TelemetryUsageStatus | undefined {
+  const { outcome, usage } = item;
+  if (outcome === "ok") return usage ? undefined : "unknown";
+  if (usage) return "partial";
+  if (outcome === "aborted" || item.responseStarted) return "unknown";
   return undefined;
 }
 
@@ -57,7 +62,7 @@ export function makeTelemetryEntry(
   sequence: number,
   recordedAt: string
 ): TelemetryEntry {
-  const usageStatus = usageStatusOf(item.outcome, item.usage);
+  const usageStatus = usageStatusOf(item);
   return {
     id: item.id,
     conversationId: item.conversationId,

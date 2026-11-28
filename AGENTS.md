@@ -23,7 +23,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/storage/**` | 대화와 측정 기록의 저장 계층 | 코어 작업자 | `core` |
 | `src/types/**`, `src/mock/**` | 화면 상태 타입, 초기 예시 데이터 | 코어 작업자 | `core` |
 | `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | 코어 작업자 (연결하는 줄은 아래 예외) | `core` |
-| `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령, 차단 장치 | 코어 작업자 | `core` |
+| `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령, 데모 빌드와 검사, 차단 장치 | 코어 작업자 | `core` |
+| `next.config.ts` | 빌드 설정(데모 빌드의 정적 내보내기와 모듈 바꿔 끼우기) | 코어 작업자 | `core` |
 | `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` (아래 예외 제외) | 문서와 규칙 | 코어 작업자 | `core` |
 | 나머지 `src/components/**` | 화면 컴포넌트와 그 테스트 | 화면 작업자 | `ui` |
 | `src/app/**` | 라우트, 레이아웃, 전역 스타일 | 화면 작업자 | `ui` |
@@ -85,13 +86,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `src/core/**`와 `src/storage/**`는 React, Next, DOM 전용 코드, 화면 컴포넌트를
   가져오지 않는다. 화면 쪽은 core를 `@/core`로만 가져온다.
 - Next.js 코드를 쓰기 전에는 이 파일 맨 위 구간의 안내를 따른다.
-- 끝내기 전에 `npm run lint`, `npm test`, `npm run build`를 모두 돌린다.
+- 끝내기 전에 `npm run lint`, `npm test`, `npm run build`, `npm run build:demo`를
+  모두 돌린다. 데모 빌드는 공개 사이트에 올리는 mock 전용 빌드다. 화면 문구에
+  제공자 API 주소(`api.anthropic.com` 등)를 글자로 적으면 이 빌드의 검사에
+  걸린다.
 
 ## 보고 형식
 
 작업을 마치면 아래 네 가지를 이 순서로 보고하고 멈춘다.
 
-1. **검사 결과**: lint, test, build 각각의 통과 여부. 실패가 있으면 출력과 함께.
+1. **검사 결과**: lint, test, build, build:demo 각각의 통과 여부. 실패가 있으면
+   출력과 함께.
 2. **바뀐 파일**: 새로 만든 것과 고친 것. 담당 밖 파일을 건드렸으면 따로 밝힌다.
 3. **요청과 다르게 정한 것**: 지시와 다르게 했거나 지시에 없어 스스로 정한 것과
    그 이유.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import type { InterruptReason } from "@/types/console";
 import { providerOf } from "./sessionNotices";
 import type { useProviderAccess } from "./useProviderAccess";
 import type { useToolTurns } from "./useToolTurns";
@@ -19,7 +20,7 @@ import type { useToolTurns } from "./useToolTurns";
 export function useProviderKeyGuard(
   access: ReturnType<typeof useProviderAccess>,
   turns: ReturnType<typeof useToolTurns>,
-  cancelActiveStream: () => void
+  cancelActiveStream: (reason: InterruptReason) => void
 ) {
   return useCallback(
     (provider: string, key: string | null) => {
@@ -27,7 +28,7 @@ export function useProviderKeyGuard(
         const usesProvider = (modelId: string) =>
           providerOf(modelId) === provider;
         const active = turns.activeModelId();
-        if (active && usesProvider(active)) cancelActiveStream();
+        if (active && usesProvider(active)) cancelActiveStream("key_change");
         turns.forgetModels(usesProvider);
       }
       access.setProviderKey(provider, key);

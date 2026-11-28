@@ -6,7 +6,6 @@ import type { ProviderEvent, ToolTurnEvent } from "@/core";
 import { formatNowTime } from "./time";
 import {
   idleMeter,
-  NO_USAGE,
   type TurnRuntime,
   type TurnStart,
 } from "./toolTurnTypes";
@@ -78,17 +77,18 @@ export function useToolTurns(deps: ToolTurnDeps) {
       if (!rt) return;
       activeTurnIdRef.current = turnId;
       const recordTelemetry = (outcome: "ok" | "error") => {
-        const { usage, ttftMs } = rt.meter;
+        const { usage, ttftMs, gotFirstToken } = rt.meter;
         rt.meter.open = false;
         telemetry.record({
           id: nextUid("tel"),
           conversationId: rt.conversationId,
           timestamp: formatNowTime(),
           modelId: rt.modelId,
-          // 사용량 없이 끝난 오류(인증 실패 등)는 처리되지 않은 요청으로 본다.
-          usage: usage ?? (outcome === "error" ? NO_USAGE : null),
+          usage,
           ttftMs,
           outcome,
+          // 응답이 오다가 난 오류는 중단처럼 사용량을 다 받지 못한 것으로 적는다.
+          responseStarted: gotFirstToken || usage !== null,
         });
       };
       // 끊긴 뒤에 어댑터가 넘겨준 사용량은 이미 남긴 중단 행에 채운다.
@@ -129,6 +129,7 @@ export function useToolTurns(deps: ToolTurnDeps) {
               const e = event.event;
               if (e.type === "first_token") {
                 rt.meter.ttftMs = e.ttftMs;
+                rt.meter.gotFirstToken = true;
                 conv.applyEvent(target, e);
               } else if (e.type === "text_delta") {
                 conv.applyEvent(target, e);

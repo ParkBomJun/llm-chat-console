@@ -6,6 +6,7 @@ import { INITIAL_CONVERSATIONS } from "@/mock";
 import type {
   ChatMessage,
   Conversation,
+  InterruptReason,
   ModelId,
   ToolCallState,
   ToolSkipReason,
@@ -143,8 +144,8 @@ export function useConversations(startEmpty = false) {
     []
   );
 
-  const interruptStreaming = useCallback(() => {
-    setConversations((prev) => markInterrupted(prev));
+  const interruptStreaming = useCallback((reason: InterruptReason) => {
+    setConversations((prev) => markInterrupted(prev, reason));
   }, []);
 
   const markRetried = useCallback((target: StreamTarget) => {

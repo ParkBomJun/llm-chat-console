@@ -1,41 +1,45 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import {
-  createAnthropicAdapter,
-  createGeminiAdapter,
-  createMockAdapter,
-  getAvailableModels,
-  getModelById,
-} from "@/core";
+import { createMockAdapter, getAvailableModels, getModelById } from "@/core";
 import type { MockAdapterOptions, ProviderAdapter } from "@/core";
+import { realAdapterFactory } from "@/core/real";
+import { isDemoMode } from "./demoMode";
 
 type AdapterFactory = (mock: MockAdapterOptions) => ProviderAdapter;
 
 /**
  * 제공자 키와 시스템 프롬프트를 메모리(React 상태)로만 들고 있는다.
  * localStorage 같은 저장소에 쓰지 않으며, 새로 고치면 사라진다.
+ *
+ * 데모 빌드에서는 키를 받지 않는다. 키를 넣으려 해도 상태에 들어가지 않으므로
+ * 실제 모델이 목록에 나오지 않고, 실제 제공자의 어댑터도 만들어지지 않는다.
  */
 export function useProviderAccess() {
+  const isDemo = isDemoMode();
   const [keys, setKeys] = useState<Readonly<Record<string, string>>>({});
   const [system, setSystem] = useState("");
 
-  /** 키를 넣는다. null이나 빈 문자열이면 지운다. */
-  const setProviderKey = useCallback((provider: string, key: string | null) => {
-    const trimmed = key?.trim() ?? "";
-    setKeys((prev) => {
-      const next = { ...prev };
-      if (trimmed) next[provider] = trimmed;
-      else delete next[provider];
-      return next;
-    });
-  }, []);
+  /** 키를 넣는다. null이나 빈 문자열이면 지운다. 데모 빌드에서는 아무 일도 하지 않는다. */
+  const setProviderKey = useCallback(
+    (provider: string, key: string | null) => {
+      if (isDemo) return;
+      const trimmed = key?.trim() ?? "";
+      setKeys((prev) => {
+        const next = { ...prev };
+        if (trimmed) next[provider] = trimmed;
+        else delete next[provider];
+        return next;
+      });
+    },
+    [isDemo]
+  );
 
   /** 이 값을 넣으면 그 제공자의 키가 달라지는지(지워지는 경우 포함) */
   const wouldChangeKey = useCallback(
     (provider: string, key: string | null) =>
-      (keys[provider] ?? "") !== (key?.trim() ?? ""),
-    [keys]
+      !isDemo && (keys[provider] ?? "") !== (key?.trim() ?? ""),
+    [isDemo, keys]
   );
 
   const providersWithKey = useMemo(() => Object.keys(keys), [keys]);
@@ -56,19 +60,16 @@ export function useProviderAccess() {
       const { provider } = getModelById(modelId);
       if (provider === "mock") return (mock) => createMockAdapter(mock);
       const apiKey = keys[provider];
-      if (!apiKey) return null;
-      if (provider === "anthropic") {
-        return () => createAnthropicAdapter({ apiKey });
-      }
-      if (provider === "gemini") {
-        return () => createGeminiAdapter({ apiKey });
-      }
-      return null;
+      // 데모 빌드에서는 키가 있더라도 실제 제공자의 어댑터를 만들지 않는다.
+      if (isDemo || !apiKey) return null;
+      const create = realAdapterFactory(provider);
+      return create ? () => create(apiKey) : null;
     },
-    [availableModels, keys]
+    [availableModels, isDemo, keys]
   );
 
   return {
+    isDemo,
     providersWithKey,
     availableModels,
     isModelAvailable,

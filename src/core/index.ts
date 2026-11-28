@@ -36,9 +36,9 @@ export type {
   ToolTurnOptions,
   ToolTurnStatus,
 } from "./toolTurn";
-export { createAnthropicAdapter } from "./providers/anthropic";
+// 실제 제공자의 어댑터는 여기서 내보내지 않는다. SDK가 딸려 오지 않도록
+// `@/core/real`(real.ts)에서만 만든다. 데모 빌드는 그 파일을 빈 것으로 바꾼다.
 export type { AnthropicAdapterOptions } from "./providers/anthropic";
-export { createGeminiAdapter } from "./providers/gemini";
 export type { GeminiAdapterOptions } from "./providers/gemini";
 export { createMockAdapter } from "./providers/mock";
 export type { MockAdapterOptions, MockScenario } from "./providers/mock";

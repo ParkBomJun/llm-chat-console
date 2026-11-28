@@ -1,5 +1,9 @@
 import type { ProviderEvent } from "@/core";
-import type { ChatMessage, Conversation } from "@/types/console";
+import type {
+  ChatMessage,
+  Conversation,
+  InterruptReason,
+} from "@/types/console";
 
 /** 스트림이 채우고 있는 모델 응답 말풍선의 위치 */
 export interface StreamTarget {
@@ -98,8 +102,14 @@ export function applyProviderEvent(
   }
 }
 
-/** 진행 중이던 모든 응답에 사용자 중단 안내를 붙인다. */
-export function markInterrupted(conversations: Conversation[]): Conversation[] {
+/**
+ * 진행 중이던 모든 응답을 중단으로 마무리한다. 본문은 받은 데까지 그대로 두고
+ * 사유만 필드에 적는다.
+ */
+export function markInterrupted(
+  conversations: Conversation[],
+  reason: InterruptReason
+): Conversation[] {
   return conversations.map((conv) => ({
     ...conv,
     messages: conv.messages.map((m) =>
@@ -108,9 +118,7 @@ export function markInterrupted(conversations: Conversation[]): Conversation[] {
             ...m,
             isWaitingFirstToken: false,
             isStreaming: false,
-            content: m.content
-              ? `${m.content}\n\n*(사용자 요청으로 스트리밍이 중단되었습니다.)*`
-              : "*(첫 글자 수신 전 사용자에 의해 요청이 취소되었습니다.)*",
+            interruptedBy: reason,
           }
         : m
     ),

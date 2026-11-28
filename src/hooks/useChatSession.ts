@@ -3,8 +3,13 @@
 import { useCallback, useState } from "react";
 import { getModelById, MOCK_MODELS, TOOLS } from "@/core";
 import type { ProviderEvent } from "@/core";
-import type { ChatMessage, SimulationMode } from "@/types/console";
+import type {
+  ChatMessage,
+  InterruptReason,
+  SimulationMode,
+} from "@/types/console";
 import type { KeyValueStore } from "@/storage";
+import { repositoryUrl } from "./demoMode";
 import { toProviderHistory } from "./providerHistory";
 import {
   appendKeyRequiredNotice,
@@ -19,6 +24,7 @@ import { useConversations } from "./useConversations";
 import { useProviderAccess } from "./useProviderAccess";
 import { useProviderKeyGuard } from "./useProviderKeyGuard";
 import { useProviderStream } from "./useProviderStream";
+import { useSessionReset } from "./useSessionReset";
 import { useSessionStorage } from "./useSessionStorage";
 import { useTelemetry } from "./useTelemetry";
 import { useToolApproval } from "./useToolApproval";
@@ -96,12 +102,15 @@ export function useChatSession({
   );
 
   /** 진행 중인 스트림을 끊고, 채우던 말풍선과 남은 도구 호출을 닫는다. */
-  const cancelActiveStream = useCallback(() => {
-    if (!stream.isStreaming) return;
-    stream.cancel();
-    conv.interruptStreaming();
-    turns.cancelActive();
-  }, [conv, stream, turns]);
+  const cancelActiveStream = useCallback(
+    (reason: InterruptReason = "user") => {
+      if (!stream.isStreaming) return;
+      stream.cancel();
+      conv.interruptStreaming(reason);
+      turns.cancelActive();
+    },
+    [conv, stream, turns]
+  );
 
   const setProviderKey = useProviderKeyGuard(access, turns, cancelActiveStream);
 
@@ -182,7 +191,7 @@ export function useChatSession({
     ]
   );
 
-  const stop = cancelActiveStream;
+  const stop = useCallback(() => cancelActiveStream("user"), [cancelActiveStream]);
 
   const changeModel = useCallback(
     (modelId: string) => {
@@ -249,23 +258,16 @@ export function useChatSession({
     [conv.activeConversationId, conv.conversations, telemetry.entries]
   );
 
-  const clearAll = useCallback(() => {
-    stream.cancel();
-    turns.forget();
-    conv.clearAll();
-    telemetry.clear();
-    audit.clear();
-  }, [audit, conv, stream, telemetry, turns]);
-
-  const restoreDefaults = useCallback(() => {
-    stream.cancel();
-    turns.forget();
-    conv.restoreDefaults();
-    telemetry.restoreDefaults();
-    audit.clear();
-  }, [audit, conv, stream, telemetry, turns]);
+  const { clearAll, restoreDefaults } = useSessionReset({
+    conv,
+    telemetry,
+    audit,
+    resetRuntime,
+  });
 
   return {
+    isDemo: access.isDemo,
+    repositoryUrl: repositoryUrl(),
     conversations: conv.conversations,
     activeConversationId: conv.activeConversationId,
     activeConversation: conv.activeConversation,

@@ -9,13 +9,13 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCost,
-  createGeminiAdapter,
   createToolTurn,
   executeFakeTool,
   getModelById,
   TOOLS,
 } from "../src/core";
 import type { ProviderEvent, TokenUsage } from "../src/core";
+import { createGeminiAdapter } from "../src/core/providers/gemini";
 import { expectContractOrder } from "../src/core/providers/mock.testkit";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";

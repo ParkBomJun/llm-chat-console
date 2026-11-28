@@ -392,8 +392,13 @@ ChatConsole ── useChatSession ─┬─ useConversations   대화 상태
   쓰지 않으며 새로 고치면 사라진다. 저장 계층이 받는 스냅숏에는 키가 들어갈
   자리가 없다. 모델의 제공자가 `mock`이면 mock
   어댑터를, `anthropic`이나 `gemini`이고 그 키가 있으면 해당 어댑터를 만든다.
+  실제 제공자의 어댑터는 `@/core/real`(`src/core/real.ts`)로만 만들고, `@/core`는
+  내보내지 않는다(아래 "데모 빌드").
 - 스트리밍 도중 멈추거나 대화를 전환하면 스트림을 끊고, 채우던 말풍선과 그
-  턴에 남은 도구 호출을 닫는다.
+  턴에 남은 도구 호출을 닫는다. 끊긴 응답의 본문(`content`)에는 안내 문구를
+  붙이지 않는다. 받은 데까지의 글자만 두고 사유를 `interruptedBy`(`user`,
+  `key_change`, `reload`)에 적으며, 표시는 화면이 이 필드로 한다. 본문에 붙이면
+  마크다운 표시가 그대로 보이고, 다음 요청에 모델의 말처럼 실려 간다.
 - 턴은 시작할 때 만든 어댑터(그때의 키)를 끝까지 쓴다. 그래서 키를 지우거나
   바꾸면(`useProviderKeyGuard`) 그 제공자의 모델로 받던 응답을 중단으로
   마무리하고, 메모리에 있던 그 제공자의 턴을 버린다. 예전 키로는 더 요청이
@@ -481,6 +486,13 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
   (`interruptedBy: "reload"`). 그 요청마다 사용량을 알 수 없는 중단 행을 하나
   더한다(`abortedEntriesForReload`). 이렇게 정리한 상태는 다른 변경이 없어도
   한 번 저장해, 다시 불러올 때 같은 행이 그대로 돌아오게 한다.
+- **예전에 본문에 붙여 저장한 중단 문구**: 불러올 때 떼고 사유를
+  `interruptedBy`로 옮긴다(`liftLegacyInterruptNote`). 그대로 두면 화면에 별표가
+  든 문구와 새 표시가 겹치고, 그 문구가 다음 요청에 계속 실려 간다. 붙였던
+  문구는 네 가지로 정해져 있어, 응답 본문의 맨 끝에 글자 그대로 있을 때만
+  뗀다. 모델이 우연히 같은 문장으로 답을 끝냈다면 그 문장이 사라질 수 있지만,
+  가능성이 낮고 잃는 것이 안내 한 줄이라 감수한다. 선택 필드의 값이 늘었을
+  뿐이라 저장 형식 버전은 올리지 않았다.
 - **승인 대기 중이던 호출**: 그대로 두고, 불러온 뒤에 승인이나 거절을 받는다.
   결정하면 대화 기록에서 도구 루프를 되살려 이어 간다. 그 턴은 응답을 받을
   때의 시스템 프롬프트(`requestSystem`)로 보낸다.
@@ -547,9 +559,15 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 - 첫 글자 전에 끊긴 요청의 `ttftMs`는 0이다.
 - 승인을 기다리는 동안에는 보내 둔 요청이 없으므로, 그때 대화를 바꾸거나 키를
   지워도 행이 생기지 않는다.
-- 끝까지 온 응답인데 사용량이 없으면 그 행도 `unknown`이다. 오류로 끝난 요청은
-  받은 사용량이 있으면 그 값, 없으면 0이다(인증 실패나 한도 초과처럼 처리되지
-  않은 요청으로 본다).
+- 끝까지 온 응답인데 사용량이 없으면 그 행도 `unknown`이다.
+- **오류로 끝난 요청**은 응답이 시작됐는지로 나눈다. 오류 전에 첫 응답 조각이나
+  사용량을 받았으면 제공자가 처리하던 중이었으므로 중단과 같은 기준을 쓴다
+  (받은 사용량이 있으면 `partial`, 없으면 `unknown`). 아무것도 받기 전에 끝난
+  오류(인증 실패, 한도 초과, 과부하 응답 등 HTTP 오류)는 처리되지 않은 요청으로
+  보고 전과 같이 0으로 둔다. Anthropic은 `message_start`에 입력 사용량이 있어
+  도중 오류가 `partial`이 되고, Gemini는 사용량이 끝에만 와서 `unknown`이 된다.
+  mock의 오류 응답은 사용량을 준 뒤 끝나므로 `partial`이다. 응답을 받기 전에
+  연결이 끊긴 경우는 요청이 도착했는지 알 수 없지만 0으로 둔다(한계).
 - "모두 비우기", "기본 가짜 데이터 초기화", "전체 삭제"는 측정 기록 자체를
   지우므로, 그때 끊긴 요청의 행은 남지 않는다.
 - 탭을 닫고 다시 열지 않았거나 저장을 꺼 둔 채 새로 고친 경우에는 행을 남길
@@ -573,6 +591,41 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 - 따옴표, 쉼표, 줄바꿈이 든 셀은 따옴표로 감싼다. `=`, `+`, `-`, `@`, 탭, CR로
   시작하는 글자 셀은 앞에 작은따옴표를 붙여 수식으로 읽히지 않게 한다.
 
+## 데모 빌드
+
+공개 사이트에는 mock 전용 빌드를 올린다. `npm run build:demo`
+(`scripts/demo/build.mjs`)가 환경 변수 `NEXT_PUBLIC_DEMO_MODE=1`을 켜고
+`next build`를 돌린 뒤 결과물을 검사한다.
+
+| 막는 곳 | 방법 |
+| --- | --- |
+| 키를 받는 통로 | `useProviderAccess.setProviderKey`가 아무 일도 하지 않는다. 키가 상태에 들어가지 않으므로 실제 모델이 목록에서 꺼진 채로 남는다 |
+| 어댑터 생성 | `adapterFactoryFor`가 데모에서는 mock 말고는 만들지 않는다 |
+| 번들 | `next.config.ts`가 `@/core/real`을 `src/core/real.demo.ts`로 바꿔 끼운다(`turbopack.resolveAlias`). 이 파일은 SDK를 가져오지 않고 어떤 제공자에도 어댑터를 주지 않는다. 그래서 두 SDK와 어댑터 코드가 번들에 들어가지 않는다 |
+| 결과물 검사 | `scripts/demo/check-bundle.mjs`가 `out/`의 모든 파일에서 제공자 API 주소(`api.anthropic.com`, `generativelanguage.googleapis.com`)와 SDK 표식을 찾고, 있으면 파일 이름을 알리며 실패한다 |
+
+- 앞의 둘은 실행 중의 장치이고 뒤의 둘은 빌드의 장치다. 한쪽이 빠져도 다른
+  쪽이 막도록 겹쳐 두었다.
+- 데모 여부는 `isDemoMode()`(`src/hooks/demoMode.ts`)가 `process.env.
+  NEXT_PUBLIC_DEMO_MODE`를 읽어 정한다. Next.js가 `NEXT_PUBLIC_` 값을 빌드할 때
+  번들에 상수로 넣으므로 빌드한 뒤에는 바꿀 수 없다. 훅은 `isDemo`와
+  `repositoryUrl`(빌드할 때 `NEXT_PUBLIC_REPOSITORY_URL`로 준 https 주소, 없으면
+  null)을 돌려준다.
+- 실제 어댑터를 `@/core`에서 내보내지 않는 것은, 화면과 훅이 `@/core`를 가져올
+  때 SDK가 함께 딸려 오지 않게 하기 위해서다. 바꿔 끼우는 대상을 파일 하나로
+  좁혀야 번들에서 확실히 빠진다. `real.ts`와 `real.demo.ts`가 같은 이름을
+  내보내는지는 테스트가 본다.
+- 데모 빌드는 정적 내보내기(`output: "export"`)다. 정적 내보내기에서는 Cache
+  Components를 켤 수 없어 데모에서만 끈다(로컬 빌드는 그대로 켠다).
+- 글꼴은 빌드할 때 내려받아 결과물에 들어가므로, 실행 중에 외부로 나가는
+  요청이 없다.
+- 로컬 빌드(`npm run build`)의 결과물에는 위 주소와 표식이 들어 있다. 검사가
+  실제로 걸러 낸다는 것은 이렇게 확인했다.
+- 확인한 문서(2026-11-28, 설치된 Next.js 16.4.6의 `node_modules/next/dist/docs`):
+  `01-app/02-guides/static-exports.md`, `01-app/02-guides/environment-variables.md`,
+  `01-app/03-api-reference/05-config/01-next-config-js/turbopack.md`.
+- 하위 경로 배포(`basePath`), 보안 헤더, 배포 절차는 아직 없다.
+
 ## 제공자를 추가할 때
 
 1. `src/core/providers/<이름>.ts`에 `ProviderAdapter`를 구현한다.
@@ -580,7 +633,8 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 3. `models.ts`에 모델과 단가를 추가하고, 확인한 날짜와 주소를 주석에 적는다.
 4. 순서 규칙(정상, 도구 요청, 오류, 중단)을 테스트로 고정한다.
    `providers/mock.testkit.ts`의 `expectContractOrder`를 그대로 쓸 수 있다.
-5. `useProviderAccess`의 어댑터 선택에 제공자를 추가한다.
+5. `src/core/real.ts`의 `realAdapterFactory`에 제공자를 추가한다. SDK를 쓰는
+   코드는 이 파일을 거쳐서만 화면 쪽에 닿게 한다.
 
 ## 확인 명령
 
@@ -588,6 +642,7 @@ IndexedDB를 골랐다. 이유는 대화의 크기다.
 npm run lint
 npm test                  # 제품 테스트 뒤에 작업 흐름 테스트. 실제 API를 호출하지 않는다
 npm run build
+npm run build:demo        # mock 전용 정적 사이트(out/)와 결과물 검사
 npm run smoke:anthropic   # 수동 점검. ANTHROPIC_API_KEY로 실제 API를 호출한다
 npm run smoke:gemini      # 수동 점검. GEMINI_API_KEY로 실제 API를 호출한다
 ```

@@ -58,10 +58,10 @@ describe("스트리밍 도중 대화 전환", () => {
     expect(result.current.activeConversationId).toBe("conv-02");
     expect(result.current.isGenerating).toBe(false);
     expect(pendingBubbles(result)).toEqual([]);
-    const interrupted = allMessages(result).filter((m) =>
-      m.content.includes("첫 글자 수신 전 사용자에 의해 요청이 취소되었습니다")
-    );
+    const interrupted = allMessages(result).filter((m) => m.interruptedBy);
     expect(interrupted.length).toBe(1);
+    // 본문에는 안내 문구를 붙이지 않는다. 사유는 필드에만 있다.
+    expect(interrupted[0]).toMatchObject({ content: "", interruptedBy: "user" });
   });
 
   it("글자가 나오던 말풍선은 받은 데까지 남기고 중단으로 마무리한다", async () => {
@@ -81,7 +81,9 @@ describe("스트리밍 도중 대화 전환", () => {
     const contentAtSwitch = stopped?.content ?? "";
 
     expect(pendingBubbles(result)).toEqual([]);
-    expect(contentAtSwitch).toContain("사용자 요청으로 스트리밍이 중단되었습니다");
+    expect(stopped?.interruptedBy).toBe("user");
+    expect(contentAtSwitch).toBe(streaming.content);
+    expect(contentAtSwitch).not.toMatch(/중단|\*\(/);
 
     // 중단 행은 끊는 순간에 남는다. 끊긴 스트림이 뒤늦게 말풍선을 고치거나
     // 측정 행을 더 남기지 않는다.

@@ -95,7 +95,7 @@ export function isChatMessage(v: unknown): v is ChatMessage {
     opt(v.turnId, str) &&
     opt(v.requestIndex, num) &&
     opt(v.requestSystem, str) &&
-    opt(v.interruptedBy, oneOf("reload")) &&
+    opt(v.interruptedBy, oneOf("user", "key_change", "reload")) &&
     opt(v.keyRequired, (k) => isRec(k) && str(k.provider)) &&
     opt(v.toolApproval, isApprovalCard) &&
     opt(v.toolCalls, (calls) => all(calls, isToolCall)) &&

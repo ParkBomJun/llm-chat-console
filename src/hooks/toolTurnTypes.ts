@@ -6,18 +6,13 @@ import type {
 } from "@/core";
 import type { ModelId } from "@/types/console";
 
-export const NO_USAGE: TokenUsage = {
-  inputTokens: 0,
-  outputTokens: 0,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-};
-
 /** 지금 보내고 있는(또는 마지막으로 보낸) 요청 한 건의 측정값 */
 export interface RequestMeter {
   /** 요청을 보냈고 아직 측정 행을 남기지 않았으면 true */
   open: boolean;
   ttftMs: number;
+  /** 첫 응답 조각을 받았으면 true */
+  gotFirstToken: boolean;
   /** 어댑터가 준 사용량. 아직 받지 못했으면 null */
   usage: TokenUsage | null;
   /** 중단으로 남긴 측정 행의 id. 뒤늦게 온 사용량을 그 행에 채울 때 쓴다. */
@@ -27,6 +22,7 @@ export interface RequestMeter {
 export const idleMeter = (): RequestMeter => ({
   open: false,
   ttftMs: 0,
+  gotFirstToken: false,
   usage: null,
   abortedRowId: null,
 });

@@ -76,6 +76,36 @@ describe("측정 행 만들기", () => {
   });
 });
 
+describe("오류로 끝난 요청의 측정 행", () => {
+  it("응답이 시작되기 전에 거절된 요청은 0이고 사용량 표시가 없다", () => {
+    const entry = makeTelemetryEntry(record({ outcome: "error", usage: null }), 1, AT);
+
+    expect(entry).toMatchObject({ outcome: "error", inputTokens: 0, costCu: 0 });
+    expect("usageStatus" in entry).toBe(false);
+  });
+
+  it("응답이 오다가 난 오류는 받은 사용량이 없으면 알 수 없음이다", () => {
+    const entry = makeTelemetryEntry(
+      record({ outcome: "error", usage: null, responseStarted: true }),
+      1,
+      AT
+    );
+
+    expect(entry).toMatchObject({ outcome: "error", usageStatus: "unknown", costCu: 0 });
+  });
+
+  it("응답이 오다가 난 오류는 받은 사용량이 있으면 그 값을 쓰고 일부로 표시한다", () => {
+    const entry = makeTelemetryEntry(
+      record({ outcome: "error", responseStarted: true }),
+      1,
+      AT
+    );
+
+    expect(entry).toMatchObject({ usageStatus: "partial", inputTokens: 1500 });
+    expect(entry.costCu).toBeGreaterThan(0);
+  });
+});
+
 describe("끊긴 뒤에 온 사용량 채우기", () => {
   const unknown = makeTelemetryEntry(
     record({ outcome: "aborted", usage: null, ttftMs: 120 }),

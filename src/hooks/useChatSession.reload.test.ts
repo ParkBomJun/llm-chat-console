@@ -84,8 +84,8 @@ describe("새로 고침 시점에 진행 중이던 것 (mock)", () => {
       isWaitingFirstToken: false,
       interruptedBy: "reload",
     });
-    expect(bubble.content.startsWith(partial.content)).toBe(true);
-    expect(bubble.content).toContain("새로 고침으로 스트리밍이 중단되었습니다");
+    // 본문은 받은 데까지 그대로이고, 안내 문구는 붙지 않는다.
+    expect(bubble.content).toBe(partial.content);
     expect(result.current.isGenerating).toBe(false);
 
     // 멈춘 응답 뒤에 이어서 보낼 수 있다.
@@ -113,7 +113,7 @@ describe("새로 고침 시점에 진행 중이던 것 (mock)", () => {
       isWaitingFirstToken: false,
       interruptedBy: "reload",
     });
-    expect(assistantBubbles(result)[0].content).toContain("새로 고침으로 요청이 중단");
+    expect(assistantBubbles(result)[0].content).toBe("");
   });
 
   it("승인 대기 중이던 호출은 그대로 남고, 불러온 뒤에 승인하면 답을 이어 간다", async () => {

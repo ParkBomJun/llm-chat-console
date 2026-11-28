@@ -109,6 +109,55 @@ describe("불러온 대화의 승인 대기 호출", () => {
   });
 });
 
+describe("불러온 대화의 중단 문구", () => {
+  it("받던 중이던 응답은 본문을 그대로 두고 사유만 필드에 적는다", () => {
+    const { message: m } = settle(message({ isStreaming: true, content: "절반" }));
+
+    expect(m).toMatchObject({ content: "절반", isStreaming: false, interruptedBy: "reload" });
+  });
+
+  it.each([
+    ["받던 글자\n\n*(사용자 요청으로 스트리밍이 중단되었습니다.)*", "받던 글자", "user"],
+    ["*(첫 글자 수신 전 사용자에 의해 요청이 취소되었습니다.)*", "", "user"],
+    ["받던 글자\n\n*(새로 고침으로 스트리밍이 중단되었습니다.)*", "받던 글자", "reload"],
+    ["*(첫 글자 수신 전 새로 고침으로 요청이 중단되었습니다.)*", "", "reload"],
+  ])("예전에 본문 끝에 붙여 저장한 문구를 떼고 사유를 필드로 옮긴다: %s", (saved, content, reason) => {
+    const { message: m, settled } = settle(message({ content: saved }));
+
+    expect(m).toMatchObject({ content, interruptedBy: reason });
+    // 새로 고침으로 끊긴 것이 아니므로 대화의 요약은 그대로다.
+    expect(settled.summaryTag).toBe("응답 생성 중");
+  });
+
+  it("이미 사유가 적힌 응답은 문구만 떼고 사유를 바꾸지 않는다", () => {
+    const { message: m } = settle(
+      message({
+        content: "글자\n\n*(새로 고침으로 스트리밍이 중단되었습니다.)*",
+        interruptedBy: "reload",
+      })
+    );
+
+    expect(m).toMatchObject({ content: "글자", interruptedBy: "reload" });
+  });
+
+  it("문구가 본문 가운데에 있거나 사용자 메시지에 있으면 건드리지 않는다", () => {
+    const quoted = "*(사용자 요청으로 스트리밍이 중단되었습니다.)* 라는 문구는 이런 뜻입니다.";
+    const fromUser = "*(사용자 요청으로 스트리밍이 중단되었습니다.)*";
+
+    expect(settle(message({ content: quoted })).settled.messages[0].content).toBe(quoted);
+    const user = settle(message({ role: "user", content: fromUser }));
+    expect(user.settled).toBe(user.conversation);
+  });
+
+  it("한 번 정리한 대화를 다시 정리해도 바뀌지 않는다", () => {
+    const { settled } = settle(
+      message({ content: "글자\n\n*(사용자 요청으로 스트리밍이 중단되었습니다.)*" })
+    );
+
+    expect(settleRestoredConversations([settled], "12:00:00")[0]).toBe(settled);
+  });
+});
+
 describe("일련번호 이어 가기", () => {
   it("id 끝의 숫자 중 가장 큰 값을 준다", () => {
     expect(highestUid(["msg-501", "conv-01", "tel-1203", "toolu_01Abc", "plain"])).toBe(1203);

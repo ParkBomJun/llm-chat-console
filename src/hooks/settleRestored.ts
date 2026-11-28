@@ -1,5 +1,9 @@
 import { getModelById } from "@/core";
-import type { ChatMessage, Conversation } from "@/types/console";
+import type {
+  ChatMessage,
+  Conversation,
+  InterruptReason,
+} from "@/types/console";
 import { closeUnresolvedCalls } from "./toolCallUpdates";
 
 /**
@@ -19,6 +23,32 @@ function canResumeApproval(m: ChatMessage): boolean {
   return Boolean(m.providerMessage) || isMock;
 }
 
+/**
+ * 예전 버전이 응답 본문 끝에 붙여 저장한 중단 문구. 지금은 본문에 붙이지 않고
+ * interruptedBy에만 적는다.
+ */
+const LEGACY_NOTES: readonly { text: string; reason: InterruptReason }[] = [
+  { text: "*(사용자 요청으로 스트리밍이 중단되었습니다.)*", reason: "user" },
+  { text: "*(첫 글자 수신 전 사용자에 의해 요청이 취소되었습니다.)*", reason: "user" },
+  { text: "*(새로 고침으로 스트리밍이 중단되었습니다.)*", reason: "reload" },
+  { text: "*(첫 글자 수신 전 새로 고침으로 요청이 중단되었습니다.)*", reason: "reload" },
+];
+
+/**
+ * 예전에 저장된 응답의 본문 끝에서 중단 문구를 떼고 사유를 필드로 옮긴다.
+ * 그대로 두면 화면에 문구와 표시가 겹쳐 보이고, 다음 요청에 모델의 말처럼
+ * 실려 간다. 문구가 본문 맨 끝에 글자 그대로 있을 때만 뗀다.
+ */
+export function liftLegacyInterruptNote(m: ChatMessage): ChatMessage {
+  if (m.role !== "assistant") return m;
+  for (const { text, reason } of LEGACY_NOTES) {
+    if (!m.content.endsWith(text)) continue;
+    const content = m.content.slice(0, -text.length).replace(/\n\n$/, "");
+    return { ...m, content, interruptedBy: m.interruptedBy ?? reason };
+  }
+  return m;
+}
+
 function settleMessage(m: ChatMessage, decidedAt: string): ChatMessage {
   if (m.isWaitingFirstToken || m.isStreaming) {
     // 받던 중이던 응답. 받은 데까지 남기고 중단으로 마무리한다.
@@ -28,9 +58,6 @@ function settleMessage(m: ChatMessage, decidedAt: string): ChatMessage {
       isWaitingFirstToken: false,
       isStreaming: false,
       interruptedBy: "reload",
-      content: m.content
-        ? `${m.content}\n\n*(새로 고침으로 스트리밍이 중단되었습니다.)*`
-        : "*(첫 글자 수신 전 새로 고침으로 요청이 중단되었습니다.)*",
     };
   }
   if (m.toolCalls?.some((c) => !c.result && c.status !== "skipped")) {
@@ -41,7 +68,8 @@ function settleMessage(m: ChatMessage, decidedAt: string): ChatMessage {
 
 /**
  * 저장된 대화를 불러온 직후, 새로 고치던 시점에 진행 중이던 것을 정리한다.
- * - 받던 중이던 응답은 중단으로 마무리한다.
+ * - 받던 중이던 응답은 중단으로 마무리한다(본문은 받은 데까지 그대로 둔다).
+ * - 예전 버전이 본문 끝에 붙여 둔 중단 문구는 떼고 사유를 필드로 옮긴다.
  * - 승인 대기 중이던 호출은 이어 갈 수 있으면 그대로 두고, 없으면 만료로 닫는다.
  * 바뀐 것이 없는 대화와 메시지는 같은 객체를 돌려준다.
  */
@@ -50,11 +78,18 @@ export function settleRestoredConversations(
   decidedAt: string
 ): Conversation[] {
   return conversations.map((conversation) => {
-    const messages = conversation.messages.map((m) => settleMessage(m, decidedAt));
-    const changed = messages.some((m, i) => m !== conversation.messages[i]);
-    return changed
-      ? { ...conversation, summaryTag: "새로 고침으로 중단됨", messages }
-      : conversation;
+    const lifted = conversation.messages.map(liftLegacyInterruptNote);
+    const messages = lifted.map((m) => settleMessage(m, decidedAt));
+    if (messages.every((m, i) => m === conversation.messages[i])) {
+      return conversation;
+    }
+    // 문구만 옮긴 대화는 요약을 그대로 둔다.
+    const interrupted = messages.some((m, i) => m !== lifted[i]);
+    return {
+      ...conversation,
+      ...(interrupted ? { summaryTag: "새로 고침으로 중단됨" } : {}),
+      messages,
+    };
   });
 }
 

@@ -103,7 +103,7 @@ describe("응답을 받는 중에 키를 지우거나 바꿀 때 (fetch 대역)"
     expect(sent).toHaveLength(2);
     expect(result.current.isGenerating).toBe(false);
     const bubbles = assistantBubbles(result);
-    expect(bubbles.at(-1)?.content).toContain("취소되었습니다");
+    expect(bubbles.at(-1)).toMatchObject({ content: "", interruptedBy: "key_change" });
     expect(bubbles.some((m) => m.isStreaming || m.isWaitingFirstToken)).toBe(false);
     expect(result.current.providersWithKey).toEqual([]);
   });
