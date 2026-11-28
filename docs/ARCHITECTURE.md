@@ -18,7 +18,7 @@ Anthropic과 Gemini 모델을 브라우저에서 직접 호출한다. 화면은 
 | `src/storage/**` | 대화와 측정 기록의 저장 계층. React와 무관 | Claude |
 | `src/types/**` | 화면 상태 타입 | Claude |
 | `src/mock/**` | 초기 화면용 가짜 대화와 측정 데이터 | Claude |
-| `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | Claude |
+| `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | Claude (컴포넌트를 끼우고 훅 값을 넘기는 줄은 화면 작업자도 고친다. 범위는 AGENTS.md) |
 | `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령(sync, ship, where, setup), 차단 장치 | Claude |
 | `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` | 문서와 규칙 | Claude |
 | 나머지 `src/components/**` | 화면 컴포넌트 | 화면 작업자 |

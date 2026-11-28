@@ -14,8 +14,21 @@ const FIXTURE_DIR = join(
   "anthropic"
 );
 
+/**
+ * 줄 끝을 LF로 맞춘다. Windows 클론에서는 git 설정에 따라 고정 응답 파일이
+ * CRLF로 받아질 수 있다. 읽는 쪽에서 맞춰, 어느 클론에서도 같은 글자를 쓴다.
+ */
+export function normalizeEol(text: string): string {
+  return text.replace(/\r\n?/g, "\n");
+}
+
+/** 고정 응답 파일을 읽는다. 줄 끝은 항상 LF다. */
+export function readFixtureFile(path: string): string {
+  return normalizeEol(readFileSync(path, "utf8"));
+}
+
 export function fixture(name: string): string {
-  return readFileSync(join(FIXTURE_DIR, name), "utf8");
+  return readFixtureFile(join(FIXTURE_DIR, name));
 }
 
 export interface RecordedRequest {

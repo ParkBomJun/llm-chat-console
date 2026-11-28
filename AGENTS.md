@@ -22,7 +22,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/hooks/**` | core의 이벤트를 React 상태로 옮기는 훅 | 코어 작업자 | `core` |
 | `src/storage/**` | 대화와 측정 기록의 저장 계층 | 코어 작업자 | `core` |
 | `src/types/**`, `src/mock/**` | 화면 상태 타입, 초기 예시 데이터 | 코어 작업자 | `core` |
-| `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | 코어 작업자 | `core` |
+| `src/components/ChatConsole.tsx` | 훅과 화면 컴포넌트를 잇는 최상위 컴포넌트 | 코어 작업자 (연결하는 줄은 아래 예외) | `core` |
 | `scripts/**`, `.githooks/**` | 수동 점검, 작업 흐름 명령, 차단 장치 | 코어 작업자 | `core` |
 | `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**` (아래 예외 제외) | 문서와 규칙 | 코어 작업자 | `core` |
 | 나머지 `src/components/**` | 화면 컴포넌트와 그 테스트 | 화면 작업자 | `ui` |
@@ -30,6 +30,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `docs/core-requests.md`, `docs/screens/**` | 화면 작업자의 요청과 화면 캡처 | 화면 작업자 | `ui` |
 
 - 어댑터 계약(`src/core/types.ts`)은 코어 작업자만 고친다.
+- **`ChatConsole.tsx`의 연결하는 줄은 화면 작업자도 고칠 수 있다.** 새 화면
+  컴포넌트를 끼우고 훅이 이미 돌려주는 값을 넘기는 데 필요한 줄에 한한다.
+  - 고칠 수 있는 것: 화면 컴포넌트의 `import`, JSX에 컴포넌트를 넣거나 빼는
+    줄, `useChatSession()` 등 훅이 돌려준 값과 함수를 구조 분해로 꺼내는 줄,
+    그 값을 prop으로 넘기는 줄.
+  - 고칠 수 없는 것: 그 밖의 모든 로직. 훅 호출과 그 인자, 상태(`useState`,
+    `useRef`), 효과(`useEffect`), 이벤트 처리 함수의 내용, 저장소 연결, 값을
+    가공하거나 조건을 바꾸는 코드는 코어 작업자만 고친다. 훅이 돌려주지 않는
+    값이 필요하면 만들지 않고 `docs/core-requests.md`에 요청한다.
+  - 고쳤으면 **고친 줄을 보고의 "바뀐 파일"과 `docs/core-requests.md`에 모두
+    적는다**(어느 컴포넌트를 끼웠고 어떤 값을 넘겼는지). 코어 작업자는 다음
+    작업을 시작할 때 그 줄을 확인한다.
+  - 어느 쪽인지 애매하면 고치지 않고 요청 문서에 적는다.
 - 표에 없는 새 폴더나 설정 파일(`package.json` 등)이 필요하면 만들기 전에 보고에
   적고, 이 표를 함께 고친다.
 
@@ -44,7 +57,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    커밋에 넣지 않는다. 커밋 작성자는 저장소에 설정된 GitHub noreply 주소를
    그대로 쓴다.
 4. **담당 밖 파일 수정.** 상대 담당 파일은 고치지 않고 요청 문서에 적는다.
-   병합으로 들어온 변경은 예외다.
+   병합으로 들어온 변경과, 위 "담당"에 적은 `ChatConsole.tsx`의 연결하는 줄은
+   예외다.
 5. **push.** 작업자는 커밋까지만 한다. `git push`, `npm run ship`,
    `npm run sync`는 사람이 실행한다(`npm run where`와 `npm run doctor`는 읽기만
    하므로 작업자도 실행할 수 있다). 차단 장치(`.githooks/`)를 끄거나
