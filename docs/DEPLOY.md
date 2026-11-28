@@ -3,11 +3,17 @@
 mock 전용 데모 빌드를 Azure Static Web Apps에 올리고 사용자 지정 도메인을
 붙이는 절차다. 사이트 루트(`/`)에 올린다.
 
+## 지금 상태 (2026-11-28)
+
+- 데모 주소: <https://witty-bush-0df597710.3.azurestaticapps.net>
+- 사용자 지정 도메인은 아직 연결하지 않았다. 아래 "처음 한 번"의 8~9번이 남아
+  있다.
+
 ## 구성
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `.github/workflows/deploy-demo.yml` | `main`에 push되면 검사하고, 데모 빌드를 만들어 올린다 |
+| `.github/workflows/deploy-demo.yml` | `main`에 push되거나 직접 실행하면 검사하고, 데모 빌드를 만들어 올린다 |
 | `staticwebapp.config.json` | 응답 헤더의 틀. 빌드할 때 해시를 채워 `out/`에 들어간다 |
 | `scripts/demo/build.mjs` | `npm run build:demo`. 빌드, 헤더 설정 생성, 결과물 검사 |
 | `scripts/demo/serve.mjs` | `npm run serve:demo`. `out/`을 배포용 헤더로 띄워 본다 |
@@ -28,6 +34,11 @@ mock 전용 데모 빌드를 Azure Static Web Apps에 올리고 사용자 지정
   `output_location: ""`, `skip_app_build: true`다.
   ([빌드 설정 문서](https://learn.microsoft.com/en-us/azure/static-web-apps/build-configuration),
   2026-11-28 확인)
+- `skip_api_build`는 넘기지 않는다. `@v1`이 가리키는 태그의 `action.yml`에 이
+  입력이 없어 "Unexpected input(s)" 경고가 난다(같은 이름의 `v1` 브랜치에는
+  있다). `api_location`을 주지 않으면 API는 빌드도 배포도 되지 않는다. 이 동작은
+  문서에 적혀 있지 않아 2026-11-28 배포 실행의 로그 "No Api directory specified.
+  Azure Functions will not be created."로 확인했다.
 - 액션을 주 버전 태그로 적었다. 태그가 가리키는 코드는 바뀔 수 있으므로, 더
   엄격하게 하려면 각 액션을 커밋 해시로 고정한다.
 
@@ -43,21 +54,29 @@ mock 전용 데모 빌드를 Azure Static Web Apps에 올리고 사용자 지정
 2. **Azure 포털: Static Web App 만들기**
    - 배포 원본(Source)은 GitHub로 연결하지 않는다. GitHub로 연결하면 Azure가
      자기 워크플로 파일을 저장소에 커밋하고 이름이 다른 secret을 만든다. 이
-     저장소는 자체 워크플로로 올리므로 "Other"를 고른다.
-     (이 선택지의 이름과 동작은 문서에서 확인하지 못했다. 화면에 없으면
-     GitHub로 만든 뒤, Azure가 추가한 워크플로 파일과 secret을 지운다.)
-   - 요금제는 Free로 시작할 수 있다. 사용자 지정 도메인이 Free에서 되는지는
-     만들 때 화면에서 확인한다(문서에서 확인하지 못했다).
+     저장소는 자체 워크플로로 올리므로 *Deployment details*에서 **Other**를
+     고른다.
+     ([다른 제공자로 배포하는 문서](https://learn.microsoft.com/en-us/azure/static-web-apps/external-providers),
+     2026-11-28 확인. 실제 화면에도 이 선택지가 있었다.)
+   - 요금제는 Free로 시작할 수 있다. Free의 사용자 지정 도메인은 앱당 2개다.
+     ([요금제 문서](https://learn.microsoft.com/en-us/azure/static-web-apps/plans),
+     2026-11-28 확인)
 3. **Azure 포털: 배포 토큰 복사**
    - 만든 앱의 *Overview*에서 **Manage deployment token**을 열고 **Copy to
      clipboard**로 복사한다.
 4. **GitHub: secret과 변수 넣기**
    - 저장소 **Settings** > **Secrets and variables** > **Actions**.
    - *Secrets*에 `AZURE_STATIC_WEB_APPS_API_TOKEN`을 만들고 토큰을 붙여 넣는다.
+   - **주의: Secret 이름은 워크플로에 적힌 이름과 글자까지 같아야 한다.**
+     다르면 배포 단계가 "deployment_token was not provided"로 실패한다.
    - *Variables*에 `DEMO_REPOSITORY_URL`을 만들고 저장소 주소를 넣는다(선택).
 5. **GitHub: 저장소 설정 확인**
    - **Settings** > **Actions** > **General**에서 Actions가 켜져 있는지 본다.
    - `main` 브랜치 보호를 쓴다면 이때 켠다.
+   - **주의: GitHub 화면에서 만든 커밋은 로컬 git 설정이 아니라 계정의 이름과
+     이메일로 기록된다.** 화면에서 한 파일 편집과 삭제, Azure가 GitHub 연결로
+     넣는 워크플로 파일이 그렇다. 계정의 이메일 비공개 설정을 켜고, 공개 전에
+     `npm run audit:history`로 확인한다.
 6. **올리기**: `core`를 `main`에 병합하고 올린다. *Actions* 탭에서 "Deploy
    demo"가 끝나는 것을 본다.
 7. **Azure가 준 주소에서 확인**
@@ -85,6 +104,9 @@ mock 전용 데모 빌드를 Azure Static Web Apps에 올리고 사용자 지정
 ## 그 뒤
 
 - `main`에 push될 때마다 다시 올라간다.
+- 새 커밋 없이 다시 올리려면(예: Secret을 고친 뒤) *Actions* 탭 > "Deploy
+  demo" > **Run workflow**에서 `main`을 골라 실행한다. `main`이 아닌 브랜치를
+  고르면 작업을 건너뛴다. 실패한 실행의 **Re-run jobs**로도 다시 돌릴 수 있다.
 - 토큰이 새어 나갔다고 의심되면 포털의 **Manage deployment token** > **Reset
   token**으로 바꾸고 GitHub의 secret을 새 값으로 고친다.
   ([배포 토큰 문서](https://learn.microsoft.com/en-us/azure/static-web-apps/deployment-token-management))
